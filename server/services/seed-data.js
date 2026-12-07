@@ -169,7 +169,7 @@ tx(() => {
         run(`INSERT INTO orders (id, tenant_id, number, access_token, buyer_email, buyer_name, items, total, status, payment_provider, payment_method, payment_ref, channel, created_at, paid_at)
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, oid, tid, `${T.slug.slice(0, 3).toUpperCase()}-${orderNo++}`, randomToken(18), buyer, null,
           JSON.stringify([{ productId: product.id, productName: product.name, amount, qty, recipient: {} }]), amount * qty, failed ? 'failed' : 'paid',
-          'mock', method, 'tr_seed', channel, ts.toISOString(), failed ? null : new Date(ts.getTime() + 60e3).toISOString());
+          'globadyme', method, 'gd_seed', channel, ts.toISOString(), failed ? null : new Date(ts.getTime() + 60e3).toISOString());
         if (failed) continue;
         for (let q = 0; q < qty; q++) {
           let sourced;

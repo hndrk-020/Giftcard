@@ -35,6 +35,7 @@ export class GiftOS extends DurableObject {
   ensureSeeded() {
     const has = this.sql.exec("SELECT count(*) n FROM tenants").one().n;
     if (!has) seedDemo({ profile: this.env.PROFILE || 'public', scale: DEMO_SCALE });
+    else this.sql.exec("UPDATE orders SET payment_provider = 'globadyme' WHERE payment_provider = 'mock'"); // PSP rename
   }
   async reset() {
     await this.ctx.storage.deleteAll();

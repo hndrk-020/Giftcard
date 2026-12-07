@@ -148,7 +148,7 @@ async function ensureCard() {
 }
 async function readOrder(id, token) {
   const r = await fetch(`/api/store/${STORE}/orders/${id}?t=${encodeURIComponent(token)}`).then((x) => x.json());
-  state.card = r.cards[0]; state.order = r.order;
+  state.card = r.cards[0]; state.order = r.order; state.orderToken = token;
   return state.card;
 }
 function clearStore() { for (const k of Object.keys(localStorage)) if (!k.startsWith('giftos:tour')) localStorage.removeItem(k); }
@@ -193,9 +193,12 @@ const steps = [
       await sleep(500);
     } },
 
-  { chap: 'Consumer', title: 'Pay with iDEAL, Apple Pay or card', text: 'Checkout is one screen. Payments go through a payment provider; in this demo a test provider stands in for Mollie or Adyen.',
+  { chap: 'Consumer', title: 'Pay with iDEAL, Apple Pay or card', text: 'Checkout is one screen. Payments run through Globadyme as payment provider; this demo uses its test mode, so no money moves.',
     points: ['Order and stock checked before payment', 'Fulfilment only after a confirmed payment', 'Idempotent: a double click never buys twice'],
     async run() {
+      if (current !== dev.phone || !doc().querySelector('[data-act=buy]')) {
+        show('phone'); await load('phone', `/s/${STORE}`); await click('#designs .tile'); await waitFor('#pdp'); await click('[data-mode=self]');
+      }
       await click('[data-act=buy]');
       await waitFor('#co');
       await sleep(700);
@@ -205,7 +208,7 @@ const steps = [
       await click('#co button[type=submit]');
       await waitFor('#pay', { timeout: 15000 });
       await sleep(1200);
-      await highlight('#pay', 'Test bank: approve');
+      await highlight('#pay', 'Globadyme test checkout');
       await sleep(1200); unhighlight();
       await click('#pay');
     } },
@@ -213,6 +216,9 @@ const steps = [
   { chap: 'Consumer', title: 'The card arrives instantly', text: 'Right after payment the card is issued from the ledger: balance, code, PIN and expiry date. The buyer can save it to the wallet, print it or forward it.',
     points: ['Codes are generated securely or taken from an uploaded pool', 'Optionally fetched live from ePay', 'Email to the recipient on the chosen date'],
     async run() {
+      if (current !== dev.phone || !/order|mockpay/.test(win().location.href)) {
+        await ensureCard(); show('phone'); await load('phone', `/s/${STORE}#/order/${state.order.id}?t=${encodeURIComponent(state.orderToken)}`);
+      }
       await waitFor('[data-act=store]', { timeout: 20000 });
       const m = /#\/order\/([^?]+)\?t=([^&]+)/.exec(win().location.hash);
       if (m) await readOrder(m[1], decodeURIComponent(m[2]));
@@ -230,7 +236,7 @@ const steps = [
     points: ['Partial redemption out of the box', 'Every redemption is a signed ledger entry', 'Balance check without logging in'],
     async run() {
       const c = state.card || await ensureCard();
-      if (!win().location.hash.includes('/order/')) { show('phone'); await load('phone', `/s/${STORE}#/spend/${encodeURIComponent(c.walletToken)}`); }
+      if (current !== dev.phone || !win().location.hash.includes('/order/')) { show('phone'); await load('phone', `/s/${STORE}#/spend/${encodeURIComponent(c.walletToken)}`); }
       else await click('a[href^="#/spend/"]');
       await waitFor('#sp');
       await sleep(600);

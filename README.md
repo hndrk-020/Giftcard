@@ -48,7 +48,7 @@ server/
   services/giftcards.js Card ledger: issue, redeem (partial + idempotent), reverse, add value, orders, fulfilment
   services/stats.js     Dashboard figures
   providers/epay.js     ePay client: retries, auto-reversal on timeout, circuit breaker, call log (simulation mode)
-  providers/payments.js PSP abstraction (sandbox; Mollie/Adyen/Stripe/Buckaroo plug in here)
+  providers/payments.js Globadyme PSP (test mode built in; live API plugs in here)
   routes/store.js       Public storefront API  /api/store/:slug/…
   routes/admin.js       Back-office API         /api/admin/…   (session auth, roles, tenant scoping)
   routes/merchant.js    Merchant API            /api/v1/…      (API keys with scopes)
@@ -127,7 +127,7 @@ To serve it on your own domain, add a Custom Domain to the `giftos-demo` Worker.
 
 This is a working platform foundation, not yet a production deployment. Remaining work:
 
-- **Payments:** connect a real PSP (Mollie or Adyen are common in NL) and verify its webhooks. Replace `providers/payments.js`.
+- **Payments:** connect Globadyme live: implement `createPayment()` in `providers/payments.js` against the Globadyme API and verify its signed webhooks before fulfilling orders.
 - **Email:** cards are queued in an `outbox` table with scheduled send dates. Connect an email service (Postmark, SES, SendGrid) and run a worker.
 - **Scale:** move from SQLite to Postgres and from the in-memory rate limiter to Redis, and run more than one instance behind a load balancer.
 - **Accounts:** add password reset and 2FA for back-office users, and optional consumer accounts (today *My cards* lives on the device).

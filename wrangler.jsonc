@@ -9,5 +9,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GiftOS"] }],
   "triggers": { "crons": ["7 0 * * *"] },
   "vars": { "DEMO_MODE": "1", "PROFILE": "public", "DEMO_SCALE": "1" },
+  "workers_dev": false,
+  "preview_urls": false,
   "observability": { "enabled": true }
 }

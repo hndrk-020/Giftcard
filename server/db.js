@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS cards (
 );
 CREATE INDEX IF NOT EXISTS ix_cards_tenant ON cards(tenant_id, issued_at);
 CREATE INDEX IF NOT EXISTS ix_cards_order ON cards(order_id);
+CREATE INDEX IF NOT EXISTS ix_cards_product ON cards(product_id);
 
 CREATE TABLE IF NOT EXISTS transactions (
   id TEXT PRIMARY KEY,
@@ -208,7 +209,9 @@ export function setDriver(d) {
 }
 export const one = (sql, ...p) => drv.one(sql, p);
 export const all = (sql, ...p) => drv.all(sql, p);
-export const run = (sql, ...p) => drv.run(sql, p);
+// Bumped on every write so read-heavy results (the dashboard) can be cached until data changes.
+export let dataVersion = 0;
+export const run = (sql, ...p) => { dataVersion++; return drv.run(sql, p); };
 
 let depth = 0;
 /** Run fn inside a write transaction (re-entrant). */

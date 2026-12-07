@@ -99,7 +99,7 @@ The public demo runs with `DEMO_MODE=1 PROFILE=public`:
 - It uses fictional brands: Maison Lumea, Kado Kompas and Stadsbon.
 - Settings that would change the demo for other visitors are read-only.
 - Stores show a demo banner.
-- Data is reset every night.
+- Data is refreshed every day.
 
 Try it locally:
 
@@ -112,7 +112,7 @@ npm run demo
 `worker/index.js` runs the same app on Cloudflare:
 - The API runs inside one SQLite-backed Durable Object.
 - The pages from `public/` are bundled into the Worker by `worker/build-assets.mjs`.
-- A cron trigger re-seeds the demo every night.
+- It is sized for the Workers Free plan: 5M rows read and 100k rows written per day per account. The demo data is small (one seed writes ~28k rows), dashboard results are cached until data changes, and each UTC day gets a fresh database that a cron trigger seeds at 00:07 UTC.
 
 Deploy:
 

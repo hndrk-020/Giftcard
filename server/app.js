@@ -44,6 +44,11 @@ export async function handleApi({ method, url, headers, ip, bodyText }) {
     const out = await m.handler({ params: m.params, query: Object.fromEntries(u.searchParams), headers, ip, body });
     return { status: 200, body: out ?? { ok: true } };
   } catch (e) {
+    // Storage quota errors (e.g. a hosting plan's daily row limit) get a clear 503 instead of a generic 500.
+    if (!(e instanceof AppError) && /exceeded|daily .*limit|SQLITE_FULL/i.test(String(e?.message))) {
+      console.error('storage limit', e.message);
+      return { status: 503, body: { error: 'The demo has reached its daily hosting limit and will be back at 00:00 UTC.', code: 'DEMO_LIMIT' } };
+    }
     const status = e instanceof AppError ? e.status : 500;
     if (status === 500) console.error(e);
     return { status, body: { error: status === 500 ? 'Something went wrong on our side. Please try again.' : e.message, code: e.code || 'ERROR' } };

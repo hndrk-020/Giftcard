@@ -1,11 +1,26 @@
-import { one, all, now } from '../db.js';
+import { one, all, now, dataVersion } from '../db.js';
+import { config } from '../config.js';
 
 /**
  * Dashboard figures for one tenant (tenantId) or the whole platform (tenantId = null).
  * from/to are ISO dates (inclusive). Returns KPIs for the period, the previous equal-length
  * period for deltas, daily series and breakdowns.
  */
-export function dashboard({ tenantId, from, to }) {
+// Cache results until the next write: dashboard queries aggregate whole tables. In the public demo the
+// all-brands overview may also be up to 30 minutes old, so visitors' test orders don't recompute it each time.
+const cache = new Map();
+export function dashboard(args) {
+  const key = JSON.stringify([args.tenantId || null, args.from || null, args.to || null, new Date().toISOString().slice(0, 13)]);
+  const hit = cache.get(key);
+  const fresh = hit && (hit.version === dataVersion || (config.demo && !args.tenantId && Date.now() - hit.at < 30 * 60e3));
+  if (fresh) return hit.value;
+  if (cache.size > 100) cache.clear();
+  const value = computeDashboard(args);
+  cache.set(key, { version: dataVersion, at: Date.now(), value });
+  return value;
+}
+
+function computeDashboard({ tenantId, from, to }) {
   const end = to ? new Date(to + 'T23:59:59.999Z') : new Date();
   const start = from ? new Date(from + 'T00:00:00Z') : new Date(end.getTime() - 29 * 864e5);
   const span = end.getTime() - start.getTime();

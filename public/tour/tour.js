@@ -10,7 +10,17 @@ const sleep = (ms) => new Promise((res, rej) => { const t0 = Date.now(); const t
 }; tick(); });
 class Abort extends Error {}
 
-const info = await fetch('/api/demo-info').then((r) => r.json());
+const info = await fetch('/api/demo-info').then((r) => r.json()).catch(() => ({ error: 'The demo is not reachable right now.' }));
+if (!info.stores) {
+  // The backend is unavailable: explain instead of showing an empty dark screen.
+  $('#title').textContent = 'The live demo is resting';
+  $('#text').textContent = (info.error || 'The demo is temporarily unavailable.') + ' Please try again later.';
+  $('#splash').innerHTML = `<div><div class="big">Back soon.</div><div class="sub">${info.error || 'The demo is temporarily unavailable.'}</div>
+    <button class="startbtn" id="retry">Try again</button></div>`;
+  $('#splash').classList.add('on');
+  $('#retry').onclick = () => location.reload();
+  throw new Error('demo unavailable');
+}
 const STORE = info.stores[0]?.slug || 'lumea';
 const STORE_NAME = info.stores[0]?.name || 'the demo brand';
 const LOGIN = info.logins.platform;

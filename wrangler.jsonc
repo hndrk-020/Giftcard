@@ -7,7 +7,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [{ "name": "GIFTOS", "class_name": "GiftOS" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GiftOS"] }],
-  "triggers": { "crons": ["17 3 * * *"] },
+  "triggers": { "crons": ["7 0 * * *"] },
   "vars": { "DEMO_MODE": "1", "PROFILE": "public" },
   "observability": { "enabled": true }
 }

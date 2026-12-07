@@ -66,12 +66,5 @@ export default {
     return new Response(request.method === 'HEAD' ? null : file.body, { headers });
   },
   // Nightly: wipe the public demo and seed it again.
-  async scheduled(event, env) {
-    if (event.cron !== '* * * * *') return void (await stub(env).reset());
-    // TEMP self-test: exercise the API from inside Cloudflare and log the results.
-    const call = async (path, body) => { const t0 = Date.now(); const r = await stub(env).fetch(new Request('https://selftest' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})); const txt = await r.text(); console.log('SELFTEST', path, r.status, Date.now() - t0 + 'ms', txt.slice(0, 160)); if (r.status !== 200) throw new Error('SELFTEST ' + path + ' ' + r.status + ' ' + txt.slice(0, 200)); return txt; };
-    await call('/api/demo-info');
-    await call('/api/store/lumea');
-    await call('/api/admin/login', { email: 'admin@giftos.dev', password: 'demo-admin-2026' });
-  },
+  async scheduled(_event, env) { await stub(env).reset(); },
 };

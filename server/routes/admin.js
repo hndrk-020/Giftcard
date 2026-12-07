@@ -11,7 +11,13 @@ import {
   addValue, setCardStatus, redeem, reverse, fulfillOrder, epayClientFor, audit,
 } from '../services/giftcards.js';
 
+import { config } from '../config.js';
+
 const ROLES = ['platform_admin', 'tenant_admin', 'tenant_staff'];
+/** In the public demo, brand settings stay as seeded so the site cannot be turned into someone else's store. */
+const demoReadOnly = (what) => {
+  if (config.demo) throw new AppError(403, `${what} is read-only in the public demo. The live preview still shows your changes; run your own copy to save them.`, 'DEMO_READ_ONLY');
+};
 
 export function authenticate(req) {
   const h = req.headers.authorization || '';
@@ -100,7 +106,7 @@ export function adminRoutes(r) {
     return rows.map(hydrateTenant);
   });
   r.post('/api/admin/tenants', (req) => {
-    authenticate(req); requireRole(req, 'platform_admin');
+    authenticate(req); requireRole(req, 'platform_admin'); demoReadOnly('Creating tenants');
     const { name, slug, theme = {}, settings = {}, adminEmail, adminPassword } = req.body || {};
     required(req.body, 'name', 'slug');
     if (!/^[a-z0-9-]{2,40}$/.test(slug)) throw new AppError(400, 'Slug may only contain lowercase letters, digits and dashes');
@@ -119,7 +125,7 @@ export function adminRoutes(r) {
     return tenantById(id);
   });
   r.patch('/api/admin/tenants/:id', (req) => {
-    authenticate(req); adminOnly(req);
+    authenticate(req); adminOnly(req); demoReadOnly('Branding');
     if (!isPlatform(req) && req.params.id !== req.user.tenant_id) throw new AppError(404, 'Tenant not found');
     const t = tenantById(req.params.id);
     if (!t) throw new AppError(404, 'Tenant not found');
@@ -145,7 +151,7 @@ export function adminRoutes(r) {
       .map(hydrateProduct);
   });
   r.post('/api/admin/products', (req) => {
-    authenticate(req); adminOnly(req);
+    authenticate(req); adminOnly(req); demoReadOnly('Card designs');
     const tenantId = scope(req);
     const p = productValues(req.body || {}, { code_source: 'internal', validity_months: 24, allow_custom: 1, active: 1, sort: 0, low_stock_threshold: 50 });
     const id = newId('prd');
@@ -158,7 +164,7 @@ export function adminRoutes(r) {
     return hydrateProduct(one('SELECT * FROM products WHERE id = ?', id));
   });
   r.patch('/api/admin/products/:id', (req) => {
-    authenticate(req); adminOnly(req);
+    authenticate(req); adminOnly(req); demoReadOnly('Card designs');
     const cur = productForTenant(req, req.params.id);
     const p = productValues(req.body || {}, cur);
     run(`UPDATE products SET name=?, description=?, category=?, design=?, image_data=?, denominations=?, allow_custom=?, min_amount=?, max_amount=?,
@@ -411,7 +417,7 @@ export function adminRoutes(r) {
     };
   });
   r.put('/api/admin/integrations/epay', (req) => {
-    authenticate(req); adminOnly(req);
+    authenticate(req); adminOnly(req); demoReadOnly('The ePay configuration');
     const t = scope(req);
     const b = req.body || {};
     const cur = json(one(`SELECT config FROM provider_configs WHERE tenant_id = ? AND provider = 'epay'`, t)?.config, {});
@@ -462,7 +468,7 @@ export function adminRoutes(r) {
       ${t ? 'WHERE u.tenant_id = ?' : ''} ORDER BY u.created_at`, ...(t ? [t] : []));
   });
   r.post('/api/admin/users', (req) => {
-    authenticate(req); adminOnly(req);
+    authenticate(req); adminOnly(req); demoReadOnly('Team management');
     const t = scope(req);
     const { email, name, role = 'tenant_staff', password } = req.body || {};
     required(req.body, 'email', 'name', 'password');

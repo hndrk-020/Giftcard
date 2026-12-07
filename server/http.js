@@ -25,11 +25,12 @@ export function createRouter() {
 const buckets = new Map();
 export function rateLimit(key, max, windowMs) {
   const t = Date.now();
+  if (buckets.size > 10000) for (const [k, x] of buckets) if (t > x.reset) buckets.delete(k);
   let b = buckets.get(key);
   if (!b || t > b.reset) { b = { n: 0, reset: t + windowMs }; buckets.set(key, b); }
   if (++b.n > max) throw new AppError(429, 'Too many attempts. Please wait a minute and try again.', 'RATE_LIMITED');
 }
-setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (t > b.reset) buckets.delete(k); }, 60_000).unref();
+
 
 export const cents = (v) => {
   const n = Math.round(Number(v));

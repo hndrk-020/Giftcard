@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "giftos-demo",
+  "main": "worker/index.js",
+  "build": { "command": "node worker/build-assets.mjs" },
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": { "bindings": [{ "name": "GIFTOS", "class_name": "GiftOS" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GiftOS"] }],
+  "triggers": { "crons": ["17 3 * * *", "* * * * *"] },
+  "vars": { "DEMO_MODE": "1", "PROFILE": "public" },
+  "observability": { "enabled": true }
+}

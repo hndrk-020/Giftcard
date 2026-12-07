@@ -1,19 +1,12 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { DATA_DIR } from './db.js';
-
-// Master key: in production supply GIFTOS_MASTER_KEY (64 hex chars) from a KMS/secret manager.
-// In development a key is generated once and kept in data/.master_key.
-function loadMasterKey() {
-  if (process.env.GIFTOS_MASTER_KEY) return Buffer.from(process.env.GIFTOS_MASTER_KEY, 'hex');
-  const file = path.join(DATA_DIR, '.master_key');
-  if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
-  return Buffer.from(fs.readFileSync(file, 'utf8').trim(), 'hex');
+let ENC_KEY, MAC_KEY;
+/** Derive the encryption and lookup keys from the 32-byte master key (hex). */
+export function setMasterKey(hex) {
+  const master = Buffer.from(hex, 'hex');
+  if (master.length !== 32) throw new Error('Master key must be 32 bytes (64 hex characters)');
+  ENC_KEY = Buffer.from(crypto.hkdfSync('sha256', master, Buffer.alloc(0), 'giftos/enc/v1', 32));
+  MAC_KEY = Buffer.from(crypto.hkdfSync('sha256', master, Buffer.alloc(0), 'giftos/mac/v1', 32));
 }
-const master = loadMasterKey();
-const ENC_KEY = Buffer.from(crypto.hkdfSync('sha256', master, Buffer.alloc(0), 'giftos/enc/v1', 32));
-const MAC_KEY = Buffer.from(crypto.hkdfSync('sha256', master, Buffer.alloc(0), 'giftos/mac/v1', 32));
 
 /** AES-256-GCM. Output: v1.<iv>.<tag>.<ciphertext> (base64url). */
 export function encrypt(plain) {

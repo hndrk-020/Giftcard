@@ -220,3 +220,6 @@ footer.foot { border-top: 1px solid var(--border); margin-top: 60px; padding: 30
 .kv dd.code { grid-column: 1 / -1; text-align: left; font-size: 19px; letter-spacing: .06em; margin-bottom: 4px; }
 .kv dt:first-child { grid-column: 1 / -1; }
 .actions .btn { white-space: nowrap; padding: 0 12px; letter-spacing: .08em; }
+
+.demobar { background: #fff4d6; color: #5c4400; text-align: center; font: 12.5px/1.4 -apple-system, 'Segoe UI', Arial, sans-serif; padding: 7px 14px; letter-spacing: 0; }
+.demobar a { font-weight: 600; white-space: nowrap; }

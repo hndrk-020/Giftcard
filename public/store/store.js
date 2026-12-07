@@ -39,7 +39,7 @@ const DICT = {
     close: 'Close', status: 'Status', sentTo: 'Sent to', deliverOn: 'Delivered on', removeCard: 'Remove from this device', checkout: 'Checkout',
     spendTitle: 'Pay with your gift card', spendSub: 'Demo of an online checkout: the shop redeems the amount from your card via the merchant API.', orderAmount: 'Order amount',
     payGift: 'Pay with gift card', paidGift: 'Paid with gift card', stillToPay: 'Still to pay', printCard: 'Print', toWhom: 'For', orderNo: 'Order',
-    soldOut: 'Temporarily sold out', tx_issue: 'Card activated', tx_redeem: 'Purchase', tx_topup: 'Value added', tx_refund: 'Refund', tx_adjust: 'Correction', tx_reversal: 'Purchase reversed', tx_void: 'Card cancelled', tx_expire: 'Expired',
+    demoBar: 'Demo store — fictional brand, test payments only. Please don’t enter real personal data.', demoTour: 'Watch the walkthrough →', soldOut: 'Temporarily sold out', tx_issue: 'Card activated', tx_redeem: 'Purchase', tx_topup: 'Value added', tx_refund: 'Refund', tx_adjust: 'Correction', tx_reversal: 'Purchase reversed', tx_void: 'Card cancelled', tx_expire: 'Expired',
   },
   nl: {
     shop: 'Cadeaukaarten', balance: 'Saldo checken', wallet: 'Mijn kaarten', bag: 'Winkelmand', choose: 'Kies je ontwerp', all: 'Alles',
@@ -59,7 +59,7 @@ const DICT = {
     close: 'Sluiten', status: 'Status', sentTo: 'Verstuurd naar', deliverOn: 'Bezorging op', removeCard: 'Verwijder van dit apparaat', checkout: 'Afrekenen',
     spendTitle: 'Betaal met je cadeaukaart', spendSub: 'Demo van een online checkout: de webshop schrijft het bedrag af via de merchant API.', orderAmount: 'Orderbedrag',
     payGift: 'Betaal met cadeaukaart', paidGift: 'Betaald met cadeaukaart', stillToPay: 'Nog te betalen', printCard: 'Printen', toWhom: 'Voor', orderNo: 'Bestelling',
-    soldOut: 'Tijdelijk uitverkocht', tx_issue: 'Kaart geactiveerd', tx_redeem: 'Aankoop', tx_topup: 'Waarde toegevoegd', tx_refund: 'Terugbetaling', tx_adjust: 'Correctie', tx_reversal: 'Aankoop teruggedraaid', tx_void: 'Kaart geannuleerd', tx_expire: 'Verlopen',
+    demoBar: 'Demowinkel — fictief merk, alleen testbetalingen. Vul geen echte persoonsgegevens in.', demoTour: 'Bekijk de rondleiding →', soldOut: 'Tijdelijk uitverkocht', tx_issue: 'Kaart geactiveerd', tx_redeem: 'Aankoop', tx_topup: 'Waarde toegevoegd', tx_refund: 'Terugbetaling', tx_adjust: 'Correctie', tx_reversal: 'Aankoop teruggedraaid', tx_void: 'Kaart geannuleerd', tx_expire: 'Verlopen',
   },
 };
 let L = DICT.en;
@@ -104,6 +104,7 @@ function layout(content, active) {
   const n = bagCount();
   const link = (href, key, cls = '') => `<a href="#/${href}" class="${active === key ? 'on' : ''} ${cls}">${t(key)}</a>`;
   return `
+  ${S.demo ? `<div class="demobar">${t('demoBar')} <a href="/tour">${t('demoTour')}</a></div>` : ''}
   ${th.announcement ? `<div class="announce">${esc(th.announcement)}</div>` : ''}
   <header class="top"><div class="top-in">
     <nav class="nav left" aria-label="Main">${link('', 'shop')}${link('balance', 'balance')}${link('wallet', 'wallet')}</nav>
@@ -477,7 +478,7 @@ async function route() {
 
 try {
   const d = await api('');
-  Object.assign(S, { tenant: d.tenant, products: d.products, methods: d.paymentMethods });
+  Object.assign(S, { tenant: d.tenant, products: d.products, methods: d.paymentMethods, demo: d.demo });
   L = DICT[d.tenant.settings.locale] || DICT.en;
   applyTheme(d.tenant.theme);
   // Live preview from the admin branding editor (same-origin iframe)

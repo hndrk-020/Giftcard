@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GiftOS — product walkthrough</title>
+<meta name="description" content="An automatic 3-minute walkthrough of GiftOS: a white-label gift card platform with consumer store, back office, store terminal and merchant API.">
+<link rel="stylesheet" href="/tour/tour.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="/"><i></i>GiftOS <span>walkthrough</span></a>
+  <nav class="chapters" id="chapters" aria-label="Chapters"></nav>
+  <div class="ctl">
+    <button id="prev" aria-label="Previous step" title="Previous (←)">‹</button>
+    <button id="play" aria-label="Pause" title="Pause / play (space)">❚❚</button>
+    <button id="next" aria-label="Next step" title="Next (→)">›</button>
+  </div>
+</header>
+<div class="progress"><i id="prog"></i></div>
+<main class="wrap">
+  <section class="cap" aria-live="polite">
+    <div class="chap" id="chap"></div>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <ul id="points"></ul>
+    <div class="cta" id="cta"></div>
+    <div class="stepno" id="stepno"></div>
+  </section>
+  <section class="stage" id="stage">
+    <div class="device phone" id="phone"><div class="notch"></div>
+      <div class="screen"><iframe title="Consumer store" id="f-phone"></iframe><div class="layer"><div class="hl"></div><div class="cursor"></div></div></div></div>
+    <div class="device desk" id="desk"><div class="chrome"><span></span><span></span><span></span><div class="url" id="url"></div></div>
+      <div class="screen"><iframe title="Back office" id="f-desk"></iframe><div class="layer"><div class="hl"></div><div class="cursor"></div></div></div></div>
+    <div class="splash" id="splash"></div>
+  </section>
+</main>
+<script type="module" src="/tour/tour.js"></script>
+</body>
+</html>

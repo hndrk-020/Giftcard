@@ -1,6 +1,8 @@
 import { cardSVG, esc } from '/shared/cardart.js';
 const el = document.getElementById('stores');
-for (const slug of ['rituals', 'bol', 'vvv']) {
+const info = await fetch('/api/demo-info').then((r) => r.json());
+if (info.demo) document.getElementById('demonote').hidden = false;
+for (const { slug } of info.stores) {
   const r = await fetch(`/api/store/${slug}`).then((x) => (x.ok ? x.json() : null));
   if (!r) continue;
   const p = r.products[0];

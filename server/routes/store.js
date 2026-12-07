@@ -3,6 +3,7 @@ import { one, all, run, now, json } from '../db.js';
 import { hmac, safeEqual } from '../crypto.js';
 import { rateLimit, cents, required } from '../http.js';
 import { PAYMENT_METHODS, paymentProvider } from '../providers/payments.js';
+import { config } from '../config.js';
 import {
   AppError, tenantBySlugOrDomain, hydrateProduct, createOrder, fulfillOrder, authenticateCard, cardView,
   cardTransactions, redeem,
@@ -32,7 +33,7 @@ export function storeRoutes(r) {
     const products = all('SELECT * FROM products WHERE tenant_id = ? AND active = 1 ORDER BY sort, created_at', t.id).map(hydrateProduct)
       .map((p) => ({ id: p.id, name: p.name, description: p.description, category: p.category, design: p.design, image: p.image_data,
         denominations: p.denominations, soldOut: p.code_source === 'pool' && !one(`SELECT 1 FROM code_pool WHERE product_id = ? AND status = 'available'`, p.id), allowCustom: p.allow_custom, min: p.min_amount, max: p.max_amount, validityMonths: p.validity_months }));
-    return { tenant: publicTenant(t), products, paymentMethods: PAYMENT_METHODS };
+    return { tenant: publicTenant(t), products, paymentMethods: PAYMENT_METHODS, demo: config.demo };
   });
 
   r.post('/api/store/:slug/orders', async (req) => {

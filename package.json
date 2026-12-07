@@ -4,10 +4,18 @@
   "private": true,
   "description": "White-label gift card platform: consumer store, admin backend, dashboard, merchant API",
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
-    "reset": "rm -f data/giftos.db* && npm run seed"
+    "reset": "rm -f data/giftos.db* && npm run seed",
+    "demo": "rm -f data/giftos.db* && PROFILE=public npm run seed && DEMO_MODE=1 PROFILE=public npm start",
+    "worker:dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
   }
 }

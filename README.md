@@ -91,6 +91,38 @@ The ePay path works end to end in **simulation** mode: cards on the *Ocean Seren
 2. Implement `transport()` in `server/providers/epay.js` for `sandbox` and `live` according to ePay's message spec (signing, response codes). Retries, timeout reversal, the circuit breaker, logging with secret redaction and idempotent references are already in place.
 3. In the back office under **ePay & API**, enter the credentials and switch the mode to *ePay test*, then *Production*. Set the EAN on each ePay-backed design.
 
+## Walkthrough and public demo
+
+`/tour` is a 3-minute automatic walkthrough. It drives the real store (in a phone frame) and the back office (in a browser frame): it buys a card with the test bank, spends part of it online, redeems the rest at the store terminal, and then tours the dashboard, card designs, code pools, ePay, branding and the multi-brand view. Use ← → and the space bar to step through it, or add `#7` to the URL to start at step 7.
+
+The public demo runs with `DEMO_MODE=1 PROFILE=public`:
+- It uses fictional brands: Maison Lumea, Kado Kompas and Stadsbon.
+- Settings that would change the demo for other visitors are read-only.
+- Stores show a demo banner.
+- Data is reset every night.
+
+Try it locally:
+
+```bash
+npm run demo
+```
+
+### On Cloudflare Workers
+
+`worker/index.js` runs the same app on Cloudflare:
+- The API runs inside one SQLite-backed Durable Object.
+- The pages from `public/` are bundled into the Worker by `worker/build-assets.mjs`.
+- A cron trigger re-seeds the demo every night.
+
+Deploy:
+
+```bash
+npx wrangler secret put GIFTOS_MASTER_KEY   # 64 hex chars: openssl rand -hex 32
+npm run deploy
+```
+
+To serve it on your own domain, add a Custom Domain to the `giftos-demo` Worker. That domain's zone must be in the same Cloudflare account.
+
 ## Before production
 
 This is a working platform foundation, not yet a production deployment. Remaining work:

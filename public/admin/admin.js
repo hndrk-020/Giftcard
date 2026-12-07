@@ -73,19 +73,21 @@ function viewLogin() {
   app.innerHTML = `<div class="login">
     <div class="l"><div class="logo"><i></i>GiftOS</div>
       <div><h1>Gift cards that keep working.</h1><p style="color:#9ca3af;max-width:420px;margin-top:14px">White-label issuing, selling and redemption for every brand — with encrypted codes, an immutable ledger and a dashboard for everyone.</p></div>
-      <div style="color:#6b7080;font-size:12px">Back office · v0.1</div></div>
+      <div style="color:#6b7080;font-size:12px">Back office · v0.1 · <a href="/tour" style="color:#9ca3af">Watch the walkthrough</a></div></div>
     <div class="r"><form id="lf" novalidate>
       <h1 style="margin-bottom:4px">Sign in</h1><p class="muted" style="margin:0 0 22px">Back office for platform and brand teams</p>
       <label class="f"><span>Email</span><input class="in" name="email" type="email" autocomplete="username" required></label>
       <label class="f"><span>Password</span><input class="in" name="password" type="password" autocomplete="current-password" required></label>
       <div id="le"></div><button class="btn pri" style="width:100%;justify-content:center;height:42px">Sign in</button>
-      <div class="demo"><b>Demo accounts</b>
-        <button type="button" data-u="admin@giftos.dev" data-p="demo-admin-2026">Platform admin — all brands</button>
-        <button type="button" data-u="rituals@giftos.dev" data-p="rituals-demo-2026">Rituals admin</button>
-        <button type="button" data-u="store@rituals.giftos.dev" data-p="store-demo-2026">Rituals store staff (terminal)</button></div>
+      <div class="demo" id="demoacc"><b>Demo accounts</b></div>
     </form></div></div>`;
   const f = $('#lf');
-  $$('[data-u]').forEach((b) => (b.onclick = () => { f.email.value = b.dataset.u; f.password.value = b.dataset.p; }));
+  fetch('/api/demo-info').then((r) => r.json()).then((d) => {
+    const L = d.logins, b = (u, p, l) => `<button type="button" data-u="${esc(u)}" data-p="${esc(p)}">${esc(l)}</button>`;
+    $('#demoacc').innerHTML = '<b>Demo accounts</b>' + b(...L.platform, 'Platform admin — all brands') +
+      L.brand.map(([u, p], i) => b(u, p, `${d.stores[i]?.name || u.split('@')[0]} admin`)).join('') + b(...L.store, `${d.stores[0]?.name || ''} store staff (terminal)`);
+    $$('[data-u]').forEach((x) => (x.onclick = () => { f.email.value = x.dataset.u; f.password.value = x.dataset.p; }));
+  }).catch(() => {});
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {

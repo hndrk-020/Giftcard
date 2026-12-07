@@ -1,15 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
-import fs from 'node:fs';
-import path from 'node:path';
-
-export const DATA_DIR = process.env.DATA_DIR || path.resolve('data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-
-export const db = new DatabaseSync(path.join(DATA_DIR, 'giftos.db'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-
+// Storage layer. The SQL is plain SQLite; a driver supplies execution:
+//  - Node:       drivers/node-sqlite.js (built-in node:sqlite)
+//  - Cloudflare: worker/index.js (Durable Object SQLite storage)
 // All money is stored as integer cents. All timestamps are ISO-8601 UTC strings.
-db.exec(`
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tenants (
   id TEXT PRIMARY KEY,
   slug TEXT UNIQUE NOT NULL,
@@ -205,32 +198,24 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_audit ON audit_log(tenant_id, created_at);
-`);
+`;
 
-const cache = new Map();
-function stmt(sql) {
-  let s = cache.get(sql);
-  if (!s) { s = db.prepare(sql); cache.set(sql, s); }
-  return s;
+let drv = null;
+/** driver: { one(sql, params), all(sql, params), run(sql, params), exec(sql), transaction(fn) } */
+export function setDriver(d) {
+  drv = d;
+  for (const stmt of SCHEMA.split(/;\s*\n/).map((x) => x.trim()).filter(Boolean)) d.exec(stmt);
 }
-export const one = (sql, ...p) => stmt(sql).get(...p);
-export const all = (sql, ...p) => stmt(sql).all(...p);
-export const run = (sql, ...p) => stmt(sql).run(...p);
+export const one = (sql, ...p) => drv.one(sql, p);
+export const all = (sql, ...p) => drv.all(sql, p);
+export const run = (sql, ...p) => drv.run(sql, p);
 
 let depth = 0;
 /** Run fn inside a write transaction (re-entrant). */
 export function tx(fn) {
   if (depth > 0) return fn();
-  db.exec('BEGIN IMMEDIATE');
   depth++;
-  try {
-    const r = fn();
-    depth--; db.exec('COMMIT');
-    return r;
-  } catch (e) {
-    depth--; db.exec('ROLLBACK');
-    throw e;
-  }
+  try { return drv.transaction(fn); } finally { depth--; }
 }
 
 export const now = () => new Date().toISOString();

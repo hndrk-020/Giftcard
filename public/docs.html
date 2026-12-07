@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GiftOS Merchant API</title><link rel="stylesheet" href="/admin/admin.css">
+<style>.wrap{max-width:860px;margin:0 auto;padding:40px 24px}h2{margin:34px 0 8px;font-size:18px}p,li{color:#3b4150}code{background:#eef0f3;padding:1px 5px;border-radius:4px;font-size:12.5px}</style></head>
+<body><div class="wrap">
+<div class="logo" style="color:#111;padding:0 0 20px"><i></i>GiftOS Merchant API v1</div>
+<p>For store tills (POS), webshop checkouts and partner systems. All amounts are integer cents. Authenticate with the <code>X-Api-Key</code> header; keys are created per brand under <b>ePay &amp; API</b> in the back office, with scopes <code>balance</code>, <code>redeem</code>, <code>refund</code>, <code>issue</code> and <code>pinless</code> (in-store scanning without PIN).</p>
+<h2>Check balance</h2>
+<pre class="code">POST /api/v1/balance
+{ "code": "XXXX-XXXX-XXXX-XXXX", "pin": "123456" }
+→ { "id": "crd_…", "last4": "7KQD", "balance": 2500, "currency": "EUR", "status": "active", "expiresAt": "…" }</pre>
+<h2>Redeem</h2>
+<p>Send an <code>Idempotency-Key</code> header. Retrying a request with the same key returns the original result and never charges twice. With <code>allowPartial</code> the available balance is taken and <code>remainingToPay</code> tells the till what is left for another tender.</p>
+<pre class="code">POST /api/v1/redemptions
+Idempotency-Key: till-12-receipt-88412
+{ "code": "…", "pin": "123456", "amount": 4250, "allowPartial": true, "channel": "pos", "reference": "receipt 88412" }
+→ { "transactionId": "tx_…", "amount": 2500, "remainingToPay": 1750, "replayed": false, "card": { … "balance": 0 } }</pre>
+<h2>Reverse a redemption</h2>
+<pre class="code">POST /api/v1/redemptions/{transactionId}/reverse
+{ "reason": "Order cancelled" }</pre>
+<h2>Activate a card at the till</h2>
+<pre class="code">POST /api/v1/cards
+{ "productId": "prd_…", "amount": 5000, "reference": "receipt 88413" }
+→ { "id": "crd_…", "code": "…", "pin": "…", "balance": 5000, … }</pre>
+<h2>Errors</h2>
+<p>Errors return a non-2xx status with <code>{ "error": "message", "code": "CODE" }</code>. Codes: <code>NOT_FOUND</code>, <code>BAD_PIN</code>, <code>LOCKED</code> (5 wrong PINs), <code>BLOCKED</code>, <code>EXPIRED</code>, <code>EMPTY</code>, <code>INSUFFICIENT</code>, <code>RATE_LIMITED</code>.</p>
+</div></body></html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test payment</title>
+<style>
+  body{margin:0;font:15px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;background:#eef0f4;color:#1b1f29;display:grid;place-items:center;min-height:100vh}
+  .box{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(20,30,60,.12);width:min(420px,92vw);overflow:hidden}
+  .top{background:#1b1f29;color:#fff;padding:14px 22px;font-size:13px;display:flex;justify-content:space-between}
+  .top b{letter-spacing:.06em}
+  .body{padding:26px 22px}
+  .amt{font-size:34px;font-weight:600;margin:4px 0 2px}
+  .muted{color:#667085;font-size:13px}
+  .badge{display:inline-block;background:#fff4d6;color:#7a5600;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;margin-bottom:12px}
+  button{width:100%;padding:14px;border-radius:10px;border:0;font-size:15px;font-weight:600;cursor:pointer;margin-top:10px}
+  .ok{background:#16a34a;color:#fff}.ko{background:#f1f2f5;color:#b42318}
+  button:disabled{opacity:.6}
+</style></head>
+<body><div class="box">
+  <div class="top"><b>PAYMENT PROVIDER</b><span>Test mode</span></div>
+  <div class="body">
+    <span class="badge">Sandbox — no money is moved</span>
+    <div class="muted" id="merchant">Loading…</div>
+    <div class="amt" id="amount"></div>
+    <div class="muted" id="method"></div>
+    <button class="ok" id="pay">Approve payment</button>
+    <button class="ko" id="fail">Cancel / fail payment</button>
+  </div></div>
+<script type="module" src="/shared/mockpay.js"></script>
+</body></html>

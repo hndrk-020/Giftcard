@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GiftOS — white-label gift card platform</title>
+<link rel="stylesheet" href="/admin/admin.css">
+<style>
+ body{background:#0f1115;color:#e5e7eb}.wrap{max-width:1040px;margin:0 auto;padding:56px 24px}
+ h1{font-size:44px;line-height:1.1;color:#fff;max-width:720px}.lead{color:#9ca3af;font-size:17px;max-width:640px;margin:16px 0 30px}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;margin-top:20px}
+ .tile{background:#171a21;border:1px solid #262a33;border-radius:14px;padding:16px;color:#e5e7eb;display:block}
+ .tile:hover{border-color:#3b4150}.tile .gcv{margin-bottom:12px}.tile b{color:#fff}
+ .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:48px}
+ .k div{border-top:1px solid #262a33;padding-top:14px;color:#9ca3af;font-size:13.5px}.k b{display:block;color:#fff;font-size:14px;margin-bottom:4px}
+</style></head>
+<body><div class="wrap">
+ <div class="logo" style="color:#fff;padding:0 0 40px"><i></i>GiftOS</div>
+ <h1>Gift cards for every brand, on infrastructure you control.</h1>
+ <p class="lead">One platform, many white-label stores. Consumers buy and spend cards on mobile and web; brands manage designs, codes, value and redemptions in the back office.</p>
+ <div class="btns"><a class="btn pri" href="/admin" style="background:#fff;color:#111;border-color:#fff">Back office & dashboard</a><a class="btn" href="/docs" style="background:#171a21;border-color:#262a33;color:#e5e7eb">Merchant API docs</a></div>
+ <h2 style="color:#fff;margin-top:48px">Live storefronts</h2>
+ <div class="tiles" id="stores"></div>
+ <div class="k">
+  <div><b>Encrypted codes</b>AES-256-GCM at rest, keyed hashes for lookups, PIN lockout, rate limits, audit log on every reveal.</div>
+  <div><b>Three code sources</b>Generate securely, upload supplier/POS pools, or buy activated codes from ePay at the moment of sale.</div>
+  <div><b>Redeem anywhere</b>Browser-based store terminal, merchant API for tills and webshops with idempotent redemptions.</div>
+  <div><b>Ledger, not a balance field</b>Every value change is a transaction: issue, redeem, top-up, reversal, void.</div>
+ </div>
+</div>
+<script type="module" src="/landing.js"></script>
+</body></html>

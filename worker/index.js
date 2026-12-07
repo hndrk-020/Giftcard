@@ -9,8 +9,9 @@ import { handleApi, pageFor, SECURITY_HEADERS } from '../server/app.js';
 import { seedDemo } from '../server/services/seed-data.js';
 import ASSETS from './assets.gen.js';
 
-// Sized for the Workers Free plan: one seed writes ~28k rows (limit: 100k/day).
-const DEMO_SCALE = 0.05;
+// Demo data size. 1 = the full dataset (~525k rows written per seed, fine on Workers Paid).
+// On the Workers Free plan (100k rows written/day) set DEMO_SCALE to 0.05 in wrangler.jsonc.
+const DEMO_SCALE = 1;
 
 export class GiftOS extends DurableObject {
   constructor(ctx, env) {
@@ -69,7 +70,7 @@ function limitResponse(e) {
 // One database per UTC day: a new day starts from fresh demo data without spending the daily write quota
 // on deleting yesterday's rows. Old days are simply no longer used.
 const today = () => new Date().toISOString().slice(0, 10);
-const stub = (env) => env.GIFTOS.get(env.GIFTOS.idFromName('demo-' + today()));
+const stub = (env) => env.GIFTOS.get(env.GIFTOS.idFromName(`demo-s${env.DEMO_SCALE || DEMO_SCALE}-${today()}`));
 
 export default {
   async fetch(request, env) {

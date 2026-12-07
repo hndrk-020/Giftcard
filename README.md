@@ -112,7 +112,9 @@ npm run demo
 `worker/index.js` runs the same app on Cloudflare:
 - The API runs inside one SQLite-backed Durable Object.
 - The pages from `public/` are bundled into the Worker by `worker/build-assets.mjs`.
-- It is sized for the Workers Free plan: 5M rows read and 100k rows written per day per account. The demo data is small (one seed writes ~28k rows), dashboard results are cached until data changes, and each UTC day gets a fresh database that a cron trigger seeds at 00:07 UTC.
+- `DEMO_SCALE` in `wrangler.jsonc` sets the size of the demo data. `1` is the full dataset and needs the Workers Paid plan: one seed writes ~525k rows. On the Workers Free plan (5M rows read and 100k written per day per account) use `0.05`.
+- Dashboard results are cached until data changes.
+- Each UTC day gets a fresh database, which a cron trigger seeds at 00:07 UTC.
 
 Deploy:
 

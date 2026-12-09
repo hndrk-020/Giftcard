@@ -62,7 +62,7 @@ function productValues(b, base = {}) {
   for (const f of PRODUCT_FIELDS) if (b[f] !== undefined) p[f] = b[f];
   if (!p.name) throw new AppError(400, 'Name is required');
   if (!['internal', 'pool', 'epay'].includes(p.code_source)) throw new AppError(400, 'Invalid code source');
-  if (p.code_source === 'epay' && !p.epay_product_id) throw new AppError(400, 'ePay product code (EAN) is required for ePay cards');
+  if (p.code_source === 'epay' && !p.epay_product_id) throw new AppError(400, 'Provider product code (EAN) is required for code-provider cards');
   p.denominations = (p.denominations || []).map(cents).filter((x) => x > 0).sort((a, b) => a - b);
   p.min_amount = cents(p.min_amount ?? 500); p.max_amount = cents(p.max_amount ?? 50000);
   if (p.min_amount > p.max_amount) throw new AppError(400, 'Minimum amount is higher than maximum');
@@ -417,7 +417,7 @@ export function adminRoutes(r) {
     };
   });
   r.put('/api/admin/integrations/epay', (req) => {
-    authenticate(req); adminOnly(req); demoReadOnly('The ePay configuration');
+    authenticate(req); adminOnly(req); demoReadOnly('The code provider configuration');
     const t = scope(req);
     const b = req.body || {};
     const cur = json(one(`SELECT config FROM provider_configs WHERE tenant_id = ? AND provider = 'epay'`, t)?.config, {});

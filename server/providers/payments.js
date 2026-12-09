@@ -25,7 +25,7 @@ export function globadyme({ mode = 'test' } = {}) {
     name: PSP_NAME,
     mode,
     async createPayment({ order, method, issuer, returnUrl }) {
-      if (mode !== 'test') throw new AppError(503, 'Globadyme live payments are not connected yet');
+      if (mode !== 'test') throw new AppError(503, 'Live payments are not connected yet');
       const ref = 'gd_test_' + randomToken(9);
       const q = new URLSearchParams({ order: order.id, ref, method, issuer: issuer || '', amount: order.total, ret: returnUrl });
       return { ref, checkoutUrl: `/mockpay?${q}` };

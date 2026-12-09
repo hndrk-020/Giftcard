@@ -4,7 +4,7 @@
 <style>.wrap{max-width:860px;margin:0 auto;padding:40px 24px}h2{margin:34px 0 8px;font-size:18px}p,li{color:#3b4150}code{background:#eef0f3;padding:1px 5px;border-radius:4px;font-size:12.5px}</style></head>
 <body><div class="wrap">
 <div class="logo" style="color:#111;padding:0 0 20px"><i></i>GiftOS Merchant API v1</div>
-<p>For store tills (POS), webshop checkouts and partner systems. All amounts are integer cents. Authenticate with the <code>X-Api-Key</code> header; keys are created per brand under <b>ePay &amp; API</b> in the back office, with scopes <code>balance</code>, <code>redeem</code>, <code>refund</code>, <code>issue</code> and <code>pinless</code> (in-store scanning without PIN).</p>
+<p>For store tills (POS), webshop checkouts and partner systems. All amounts are integer cents. Authenticate with the <code>X-Api-Key</code> header; keys are created per brand under <b>Integrations</b> in the back office, with scopes <code>balance</code>, <code>redeem</code>, <code>refund</code>, <code>issue</code> and <code>pinless</code> (in-store scanning without PIN).</p>
 <h2>Check balance</h2>
 <pre class="code">POST /api/v1/balance
 { "code": "XXXX-XXXX-XXXX-XXXX", "pin": "123456" }

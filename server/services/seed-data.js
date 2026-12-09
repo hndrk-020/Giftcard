@@ -111,7 +111,7 @@ tx(() => {
     run('INSERT INTO users (id, tenant_id, email, name, role, password_hash, created_at) VALUES (?,?,?,?,?,?,?)',
       newId('usr'), tid, `store@${T.slug}.giftos.dev`, `${T.name} Store Staff`, 'tenant_staff', hashPassword('store-demo-2026'), now());
     run(`INSERT INTO provider_configs (tenant_id, provider, enabled, config) VALUES (?, 'epay', 1, ?)`, tid,
-      JSON.stringify({ mode: 'mock', endpoint: 'https://api.epay.example/v1', terminalId: `T${T.slug.toUpperCase().slice(0, 3)}0001`, retailerId: 'R-DEMO', timeoutMs: 8000, maxRetries: 2, mockFailureRate: 0 }));
+      JSON.stringify({ mode: 'mock', endpoint: 'https://api.provider.example/v1', terminalId: `T${T.slug.toUpperCase().slice(0, 3)}0001`, retailerId: 'R-DEMO', timeoutMs: 8000, maxRetries: 2, mockFailureRate: 0 }));
 
     const products = T.products.map((P, i) => {
       const id = newId('prd');

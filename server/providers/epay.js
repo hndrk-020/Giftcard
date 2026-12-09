@@ -46,7 +46,7 @@ export class EpayClient {
 
   async call(operation, payload, reference) {
     const b = breaker(this.tenantId);
-    if (Date.now() < b.openUntil) throw new EpayError('ePay circuit open — temporarily unavailable', { code: 'CIRCUIT_OPEN' });
+    if (Date.now() < b.openUntil) throw new EpayError('Code provider circuit open — temporarily unavailable', { code: 'CIRCUIT_OPEN' });
 
     let attempt = 0, lastErr;
     while (attempt <= this.config.maxRetries) {
@@ -54,7 +54,7 @@ export class EpayClient {
       try {
         const res = await Promise.race([
           this.transport(operation, payload),
-          sleep(this.config.timeoutMs).then(() => { throw new EpayError('ePay timeout', { code: 'TIMEOUT', retryable: true }); }),
+          sleep(this.config.timeoutMs).then(() => { throw new EpayError('Code provider timeout', { code: 'TIMEOUT', retryable: true }); }),
         ]);
         this.log(operation, reference, payload, res, 'ok', Date.now() - started);
         b.failures = 0;
@@ -88,10 +88,10 @@ export class EpayClient {
     if (this.config.mode !== 'mock') {
       // Placeholder for the real HTTPS/mTLS call. Example of what will be sent:
       //   POST {endpoint}/{operation}  { terminalId, retailerId, ean, amount, currency, reference, timestamp, signature }
-      throw new EpayError(`ePay ${this.config.mode} mode is not connected yet. Configure credentials and implement transport().`, { code: 'NOT_CONNECTED' });
+      throw new EpayError(`Code provider ${this.config.mode} mode is not connected yet. Configure credentials and implement transport().`, { code: 'NOT_CONNECTED' });
     }
     await sleep(80 + Math.random() * 200);
-    if (Math.random() < Number(this.config.mockFailureRate || 0)) throw new EpayError('Simulated ePay timeout', { code: 'TIMEOUT', retryable: true });
+    if (Math.random() < Number(this.config.mockFailureRate || 0)) throw new EpayError('Simulated code provider timeout', { code: 'TIMEOUT', retryable: true });
     switch (operation) {
       case 'ping':
         return { status: 'OK', terminalId: this.config.terminalId || 'MOCK-TERMINAL', serverTime: now() };

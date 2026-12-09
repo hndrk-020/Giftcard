@@ -203,7 +203,7 @@ const steps = [
       await sleep(500);
     } },
 
-  { chap: 'Consumer', title: 'Pay with iDEAL, Apple Pay or card', text: 'Checkout is one screen. Payments run through Globadyme as payment provider; this demo uses its test mode, so no money moves.',
+  { chap: 'Consumer', title: 'Pay with iDEAL, Apple Pay or card', text: 'Checkout is one screen. Payments run through your payment provider; this demo uses a test mode, so no money moves.',
     points: ['Order and stock checked before payment', 'Fulfilment only after a confirmed payment', 'Idempotent: a double click never buys twice'],
     async run() {
       if (current !== dev.phone || !doc().querySelector('[data-act=buy]')) {
@@ -218,13 +218,13 @@ const steps = [
       await click('#co button[type=submit]');
       await waitFor('#pay', { timeout: 15000 });
       await sleep(1200);
-      await highlight('#pay', 'Globadyme test checkout');
+      await highlight('#pay', 'Test checkout');
       await sleep(1200); unhighlight();
       await click('#pay');
     } },
 
   { chap: 'Consumer', title: 'The card arrives instantly', text: 'Right after payment the card is issued from the ledger: balance, code, PIN and expiry date. The buyer can save it to the wallet, print it or forward it.',
-    points: ['Codes are generated securely or taken from an uploaded pool', 'Optionally fetched live from ePay', 'Email to the recipient on the chosen date'],
+    points: ['Codes are generated securely or taken from an uploaded pool', 'Optionally fetched live from a code provider', 'Email to the recipient on the chosen date'],
     async run() {
       if (current !== dev.phone || !/order|mockpay/.test(win().location.href)) {
         await ensureCard(); show('phone'); await load('phone', `/s/${STORE}#/order/${state.order.id}?t=${encodeURIComponent(state.orderToken)}`);
@@ -295,7 +295,7 @@ const steps = [
       await highlight('.receipt', 'Receipt'); await sleep(2600); unhighlight();
     } },
 
-  { chap: 'Back office', title: 'Design cards without a designer', text: 'Brands create card designs, amounts and validity themselves. Each design picks where its codes come from: generated, an uploaded pool, or ePay.',
+  { chap: 'Back office', title: 'Design cards without a designer', text: 'Brands create card designs, amounts and validity themselves. Each design picks where its codes come from: generated, an uploaded pool, or a code provider.',
     points: ['Patterns, colours or uploaded artwork', 'Live preview of store, email and wallet', 'Changes go live immediately'],
     async run() {
       await openAdmin('#/products');
@@ -321,7 +321,7 @@ const steps = [
       await highlight('#uf', 'CSV upload'); await sleep(2000); unhighlight();
     } },
 
-  { chap: 'Back office', title: 'ePay ready, but never a single point of failure', text: 'ePay can supply activated codes at the moment of sale. The connector has retries, automatic reversal on timeouts and a circuit breaker. In this demo it runs in simulation mode.',
+  { chap: 'Back office', title: 'Code providers ready, never a single point of failure', text: 'A code provider can supply activated codes at the moment of sale. The connector has retries, automatic reversal on timeouts and a circuit breaker. In this demo it runs in simulation mode.',
     points: ['Mock, sandbox and live modes', 'Auto-reversal if a request times out', 'Circuit breaker + full provider log'],
     async run() {
       await openAdmin('#/integrations');

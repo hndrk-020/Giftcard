@@ -47,7 +47,7 @@ function modal(title, bodyHtml, onSubmit, submitLabel = 'Save') {
   });
 }
 const statusPill = (s) => `<span class="pill ${{ active: 'good', paid: 'good', blocked: 'warn', pending: 'info', expired: 'bad', void: 'bad', failed: 'bad', refunded: 'warn' }[s] || ''}">${esc(s)}</span>`;
-const sourcePill = (s) => `<span class="pill ${s === 'epay' ? 'info' : ''}">${{ internal: 'Generated', pool: 'Code pool', epay: 'ePay', bulk: 'Bulk' }[s] || esc(s)}</span>`;
+const sourcePill = (s) => `<span class="pill ${s === 'epay' ? 'info' : ''}">${{ internal: 'Generated', pool: 'Code pool', epay: 'Code provider', bulk: 'Bulk' }[s] || esc(s)}</span>`;
 const needTenant = () => `<div class="card"><div class="bd" style="text-align:center;padding:50px"><h2>Select a tenant</h2><p class="muted">This page works on one brand at a time. Choose a tenant in the sidebar.</p></div></div>`;
 const download = (name, text, type = 'text/csv') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); };
 
@@ -128,7 +128,7 @@ function shell(active, content) {
     !staff && ['products', 'prod', 'Card designs'],
     !staff && ['pools', 'pool', 'Code pools'],
     !staff && ['Settings'],
-    !staff && ['integrations', 'int', 'ePay & API'],
+    !staff && ['integrations', 'int', 'Integrations'],
     !staff && ['branding', 'brand', 'Branding'],
     !staff && ['team', 'team', 'Team'],
     !staff && ['audit', 'audit', 'Audit log'],
@@ -291,7 +291,7 @@ async function viewCard(id) {
           <div><div class="muted">Available balance</div><div style="font-size:34px;font-weight:700;letter-spacing:-.02em" class="num">${money(c.balance)}</div>
             <div class="muted">of ${money(c.initialValue)} · ${statusPill(c.status)} ${sourcePill(c.source)}</div>
             <div class="mono" style="margin-top:10px" id="code">${esc(c.code)} ${c.hasPin ? '· PIN ••••••' : ''}</div>
-            <div class="faint" style="font-size:12px;margin-top:4px">Valid until ${d(c.expiresAt)}${c.externalRef ? ` · ePay ref ${esc(c.externalRef)}` : ''}${c.failedPinAttempts ? ` · <b style="color:var(--bad)">${c.failedPinAttempts} wrong PIN attempts</b>` : ''}</div></div></div></div>
+            <div class="faint" style="font-size:12px;margin-top:4px">Valid until ${d(c.expiresAt)}${c.externalRef ? ` · Provider ref ${esc(c.externalRef)}` : ''}${c.failedPinAttempts ? ` · <b style="color:var(--bad)">${c.failedPinAttempts} wrong PIN attempts</b>` : ''}</div></div></div></div>
         <div class="card"><div class="hd"><h2>Transactions</h2><span class="faint">Immutable ledger</span></div><div class="tablewrap"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>Channel</th><th>Reference</th><th>By</th><th class="r">Amount</th><th class="r">Balance</th><th></th></tr></thead>
           <tbody>${transactions.map((x) => `<tr><td>${dt(x.created_at)}</td><td>${txLabel[x.type] || x.type}</td><td>${esc(x.channel)}</td><td class="faint">${esc(x.reference || '')}</td><td class="faint">${esc(x.actor || '')}</td>
             <td class="r num" style="color:${x.amount < 0 ? 'var(--text)' : 'var(--good)'}">${x.amount > 0 ? '+' : ''}${money(x.amount)}</td><td class="r num">${money(x.balance_after)}</td>
@@ -407,7 +407,7 @@ async function viewProduct(id) {
           <div class="radio-cards">
             <label><input type="radio" name="code_source" value="internal" ${p.code_source === 'internal' ? 'checked' : ''}><b>Generate</b>Secure codes are created by the platform at purchase.</label>
             <label><input type="radio" name="code_source" value="pool" ${p.code_source === 'pool' ? 'checked' : ''}><b>Code pool</b>Use codes you upload (CSV from your supplier or POS).</label>
-            <label><input type="radio" name="code_source" value="epay" ${p.code_source === 'epay' ? 'checked' : ''}><b>ePay</b>Buy an activated code from ePay at the moment of sale.</label></div>
+            <label><input type="radio" name="code_source" value="epay" ${p.code_source === 'epay' ? 'checked' : ''}><b>Code provider</b>Buy an activated code from a code provider at the moment of sale.</label></div>
           <div id="srcx" style="margin-top:14px"></div></div></div>
         <div id="perr"></div><div class="btns"><button class="btn pri">Save design</button></div></div>
     </form>`);
@@ -417,7 +417,7 @@ async function viewProduct(id) {
   const preview = () => { $('#pv').innerHTML = cardSVG(design(), { brand: brandName, seed: p.id || 'new', image, amount: '€ 50' }); };
   const srcx = () => {
     const v = f.code_source.value;
-    $('#srcx').innerHTML = v === 'epay' ? `<div class="row"><label class="f"><span>ePay product code (EAN)</span><input class="in" name="epay_product_id" value="${esc(p.epay_product_id || '')}"></label></div><div class="hint">Configure the ePay connection under ePay &amp; API.</div>`
+    $('#srcx').innerHTML = v === 'epay' ? `<div class="row"><label class="f"><span>Provider product code (EAN)</span><input class="in" name="epay_product_id" value="${esc(p.epay_product_id || '')}"></label></div><div class="hint">Configure the ePay connection under ePay &amp; API.</div>`
       : v === 'pool' ? `<label class="f"><span>Low-stock alert below</span><input class="in" type="number" name="low_stock_threshold" value="${p.low_stock_threshold}"></label><div class="hint">Upload codes under Code pools.</div>` : '';
   };
   f.addEventListener('input', preview); f.addEventListener('change', (e) => { if (e.target.name === 'code_source') srcx(); });
@@ -504,7 +504,7 @@ async function viewOrder(id) {
       <tbody>${cards.map((c) => `<tr class="click" data-c="${c.id}"><td class="mono">${esc(c.code)}</td><td>${esc(c.product?.name || '')}</td><td>${statusPill(c.status)}</td><td class="r num">${money(c.balance)}</td><td class="r num">${money(c.initialValue)}</td><td>${esc(c.recipientName || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="faint" style="padding:20px;text-align:center">No cards issued for this order</td></tr>'}</tbody></table></div></div>
     <div class="card"><div class="hd"><h2>Summary</h2>${statusPill(o.status)}</div><div class="bd"><table class="t"><tbody>
       <tr><td class="faint">Total</td><td class="r"><b>${money(o.total)}</b></td></tr><tr><td class="faint">Channel</td><td class="r">${esc(o.channel)}</td></tr>
-      <tr><td class="faint">Payment</td><td class="r">${esc(o.payment_method || '—')} · ${esc({ globadyme: 'Globadyme', mock: 'Test PSP' }[o.payment_provider] || o.payment_provider || '')}</td></tr><tr><td class="faint">PSP reference</td><td class="r mono">${esc(o.payment_ref || '—')}</td></tr>
+      <tr><td class="faint">Payment</td><td class="r">${esc(o.payment_method || '—')} · ${esc({ globadyme: 'Payment provider', mock: 'Test PSP' }[o.payment_provider] || o.payment_provider || '')}</td></tr><tr><td class="faint">PSP reference</td><td class="r mono">${esc(o.payment_ref || '—')}</td></tr>
       <tr><td class="faint">Paid at</td><td class="r">${dt(o.paid_at)}</td></tr></tbody></table>
       <h3 style="margin:16px 0 6px">Items</h3>${o.items.map((i) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${i.qty} × ${esc(i.productName)}</span><span>${money(i.amount * i.qty)}</span></div>`).join('')}</div></div></div>`);
   $$('[data-c]').forEach((tr) => (tr.onclick = () => (location.hash = `#/cards/${tr.dataset.c}`)));
@@ -563,15 +563,15 @@ Ref         ${esc(r.transaction.id)}</div><button class="btn sm" id="void" style
 
 /* ================================================================== integrations */
 async function viewIntegrations() {
-  if (!S.tenant && isPlatform()) return page('integrations', head('ePay & API') + needTenant());
+  if (!S.tenant && isPlatform()) return page('integrations', head('Integrations') + needTenant());
   const r = await api('/integrations');
   const e = r.epay;
   const origin = location.origin;
-  page('integrations', `${head('ePay & API', 'Code supply from ePay, merchant API for tills and webshops, and outgoing email')}
-    <div class="grid g2"><form class="card" id="ef" novalidate><div class="hd"><h2>ePay connection</h2><span>${e.mode === 'mock' ? '<span class="pill info">Simulation</span>' : `<span class="pill warn">${esc(e.mode)}</span>`} ${e.breaker.open ? '<span class="pill bad">Circuit open</span>' : ''}</span></div><div class="bd">
-      <p class="muted" style="margin-top:0">Designs with code source <b>ePay</b> buy an activated code from ePay at the moment of sale. The connection is prepared end-to-end (retries, auto-reversal on timeout, circuit breaker, logging); <b>simulation</b> mode is active until ePay credentials are provided.</p>
+  page('integrations', `${head('Integrations', 'Code supply from a code provider, merchant API for tills and webshops, and outgoing email')}
+    <div class="grid g2"><form class="card" id="ef" novalidate><div class="hd"><h2>Code provider connection</h2><span>${e.mode === 'mock' ? '<span class="pill info">Simulation</span>' : `<span class="pill warn">${esc(e.mode)}</span>`} ${e.breaker.open ? '<span class="pill bad">Circuit open</span>' : ''}</span></div><div class="bd">
+      <p class="muted" style="margin-top:0">Designs with code source <b>Code provider</b> buy an activated code from the code provider at the moment of sale. The connection is prepared end-to-end (retries, auto-reversal on timeout, circuit breaker, logging); <b>simulation</b> mode is active until provider credentials are provided.</p>
       <label class="check"><input type="checkbox" name="enabled" ${e.enabled ? 'checked' : ''}> Enabled</label>
-      <div class="row"><label class="f"><span>Mode</span><select class="in" name="mode">${['mock', 'sandbox', 'live'].map((m) => `<option value="${m}" ${e.mode === m ? 'selected' : ''}>${{ mock: 'Simulation', sandbox: 'ePay test', live: 'Production' }[m]}</option>`).join('')}</select></label>
+      <div class="row"><label class="f"><span>Mode</span><select class="in" name="mode">${['mock', 'sandbox', 'live'].map((m) => `<option value="${m}" ${e.mode === m ? 'selected' : ''}>${{ mock: 'Simulation', sandbox: 'Provider test', live: 'Production' }[m]}</option>`).join('')}</select></label>
         <label class="f"><span>Endpoint</span><input class="in" name="endpoint" value="${esc(e.endpoint || '')}"></label></div>
       <div class="row"><label class="f"><span>Terminal ID</span><input class="in" name="terminalId" value="${esc(e.terminalId || '')}"></label><label class="f"><span>Retailer ID</span><input class="in" name="retailerId" value="${esc(e.retailerId || '')}"></label></div>
       <div class="row"><label class="f"><span>Username</span><input class="in" name="username" value="${esc(e.username || '')}" autocomplete="off"></label><label class="f"><span>Password</span><input class="in" name="password" type="password" placeholder="${e.hasPassword ? '•••••••• (stored encrypted)' : ''}" autocomplete="new-password"></label></div>
@@ -579,7 +579,7 @@ async function viewIntegrations() {
         <label class="f"><span>Simulated failure rate</span><input class="in" name="mockFailureRate" type="number" step="0.05" min="0" max="1" value="${e.mockFailureRate || 0}"></label></div>
       <div id="eres"></div>
       <div class="btns"><button class="btn pri">Save</button><button type="button" class="btn" id="etest">Test connection</button></div>
-      <div class="faint" style="font-size:12px;margin-top:10px">Last test: ${e.lastTestAt ? `${dt(e.lastTestAt)} — ${esc(e.lastTestStatus)}` : 'never'} · ePay products: ${r.epayProducts.map((p) => `${esc(p.name)} (${esc(p.epay_product_id)})`).join(', ') || 'none'}</div></div></form>
+      <div class="faint" style="font-size:12px;margin-top:10px">Last test: ${e.lastTestAt ? `${dt(e.lastTestAt)} — ${esc(e.lastTestStatus)}` : 'never'} · Provider products: ${r.epayProducts.map((p) => `${esc(p.name)} (${esc(p.epay_product_id)})`).join(', ') || 'none'}</div></div></form>
     <div class="card"><div class="hd"><h2>Merchant API keys</h2><button class="btn sm" id="newkey">+ New key</button></div><div class="bd">
       <p class="muted" style="margin-top:0">For store tills (POS), the webshop checkout and partners. Keys are shown once and stored hashed.</p>
       <div id="keyshow"></div>
@@ -594,7 +594,7 @@ async function viewIntegrations() {
        "amount":4250,"allowPartial":true,"reference":"order-10023"}'</pre>
       <div class="faint" style="font-size:12px">Also: <span class="mono">POST /api/v1/balance</span>, <span class="mono">POST /api/v1/redemptions/:id/reverse</span>, <span class="mono">POST /api/v1/cards</span> (activate at till). See <a href="/docs" target="_blank">API docs</a>.</div></div></div></div>
     <div class="grid g2" style="margin-top:16px">
-      <div class="card"><div class="hd"><h2>ePay call log</h2></div><div class="tablewrap"><table class="t"><thead><tr><th>Time</th><th>Operation</th><th>Reference</th><th>Status</th><th class="r">ms</th></tr></thead>
+      <div class="card"><div class="hd"><h2>Code provider call log</h2></div><div class="tablewrap"><table class="t"><thead><tr><th>Time</th><th>Operation</th><th>Reference</th><th>Status</th><th class="r">ms</th></tr></thead>
         <tbody>${r.log.map((l) => `<tr data-tip="<div class='tl'>Response</div>${esc(esc(l.response || ''))}"><td>${dt(l.created_at)}</td><td class="mono">${esc(l.operation)}</td><td class="mono faint">${esc(l.reference || '')}</td><td><span class="pill ${l.status === 'ok' ? 'good' : 'bad'}">${esc(l.status)}</span></td><td class="r">${l.duration_ms ?? ''}</td></tr>`).join('') || '<tr><td colspan="5" class="faint" style="padding:20px;text-align:center">No calls yet — run a connection test</td></tr>'}</tbody></table></div></div>
       <div class="card"><div class="hd"><h2>Email outbox</h2><span class="faint">Delivery queue (connect an ESP to send)</span></div><div class="tablewrap"><table class="t"><thead><tr><th>To</th><th>Subject</th><th>Send at</th><th>Status</th></tr></thead>
         <tbody>${r.outbox.map((m) => `<tr><td>${esc(m.to_email)}</td><td>${esc(m.subject)}</td><td>${dt(m.send_at)}</td><td>${esc(m.status)}</td></tr>`).join('') || '<tr><td colspan="4" class="faint" style="padding:20px;text-align:center">Empty</td></tr>'}</tbody></table></div></div></div>`);
@@ -604,7 +604,7 @@ async function viewIntegrations() {
     try {
       await api('/integrations/epay', { method: 'PUT', body: { enabled: f.enabled.checked, mode: f.mode.value, endpoint: f.endpoint.value, terminalId: f.terminalId.value, retailerId: f.retailerId.value,
         username: f.username.value, password: f.password.value || undefined, timeoutMs: +f.timeoutMs.value, maxRetries: +f.maxRetries.value, mockFailureRate: +f.mockFailureRate.value } });
-      toast('ePay settings saved'); viewIntegrations();
+      toast('Code provider settings saved'); viewIntegrations();
     } catch (err) { $('#eres').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
   });
   $('#etest').onclick = async () => {

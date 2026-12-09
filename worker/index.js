@@ -41,6 +41,7 @@ export class GiftOS extends DurableObject {
   ensureSeeded() {
     const has = this.sql.exec("SELECT count(*) n FROM tenants").one().n;
     if (!has) { seedDemo({ profile: this.env.PROFILE || 'public', scale: Number(this.env.DEMO_SCALE) || DEMO_SCALE }); console.log('seeded', JSON.stringify(this.usage)); }
+    else this.sql.exec("UPDATE provider_configs SET config = replace(config, 'api.epay.example', 'api.provider.example') WHERE config LIKE '%api.epay.example%'");
   }
   async fetch(request) {
     // Workers Free allows 5M rows read / 100k written per day per account; past that, storage calls fail

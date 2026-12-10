@@ -12,6 +12,7 @@ import {
 } from '../services/giftcards.js';
 
 import { config } from '../config.js';
+import { scanBrand } from '../services/brandscan.js';
 
 const ROLES = ['platform_admin', 'tenant_admin', 'tenant_staff'];
 /** In the public demo, brand settings stay as seeded so the site cannot be turned into someone else's store. */
@@ -100,6 +101,16 @@ export function adminRoutes(r) {
   });
 
   /* ---------------- tenants / branding ---------------- */
+  // Import a starting theme from a public website. Nothing is saved: the editor shows the result to review.
+  r.post('/api/admin/brand-scan', async (req) => {
+    authenticate(req); adminOnly(req);
+    rateLimit(`brandscan:${req.user.id}`, 8, 60_000);
+    rateLimit(`brandscan-ip:${req.ip}`, 20, 60_000);
+    required(req.body, 'url');
+    const result = await scanBrand(req.body.url, { allowPrivate: config.brandScanAllowPrivate });
+    audit(req, 'brand.scan', null, { url: result.url });
+    return result;
+  });
   r.get('/api/admin/tenants', (req) => {
     authenticate(req);
     const rows = isPlatform(req) ? all('SELECT * FROM tenants ORDER BY name') : all('SELECT * FROM tenants WHERE id = ?', req.user.tenant_id);
@@ -131,6 +142,11 @@ export function adminRoutes(r) {
     if (!t) throw new AppError(404, 'Tenant not found');
     const b = req.body || {};
     const theme = b.theme ? { ...t.theme, ...b.theme } : t.theme;
+    if (b.theme) {
+      if (theme.logo != null && (typeof theme.logo !== 'string' || !/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(theme.logo) || theme.logo.length > 420_000)) throw new AppError(400, 'The logo must be a PNG, JPG, WebP or SVG image of at most 300 KB');
+      theme.fontImport = (Array.isArray(theme.fontImport) ? theme.fontImport : []).filter((u) => typeof u === 'string' && /^https:\/\/fonts\.googleapis\.com\/css2\?[\w=&:;@.,+%-]+$/.test(u)).slice(0, 2);
+      if (theme.sourceUrl != null) theme.sourceUrl = String(theme.sourceUrl).slice(0, 300);
+    }
     const settings = b.settings ? { ...t.settings, ...b.settings } : t.settings;
     const domains = Array.isArray(b.domains) ? b.domains.map((d) => String(d).trim().toLowerCase()).filter(Boolean) : t.domains;
     const status = isPlatform(req) && b.status ? b.status : t.status;

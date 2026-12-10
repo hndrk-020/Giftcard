@@ -365,6 +365,30 @@ async function viewIssue() {
   });
 }
 
+
+/* ================================================================== import branding from a website */
+// A small panel: enter a website, get colours, fonts, logo and copy back. The caller decides what to apply.
+function importPanel(el, { url = '', hint, onResult }) {
+  el.innerHTML = `<div class="imp"><div class="imp-row"><input class="in" type="url" inputmode="url" placeholder="www.yourbrand.com" value="${esc(url)}" aria-label="Website address">
+    <button type="button" class="btn">Import</button></div><div class="hint">${hint}</div><div class="imp-out"></div></div>`;
+  const input = $('input', el), btn = $('button', el), out = $('.imp-out', el);
+  const go = async () => {
+    if (!input.value.trim()) { input.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Importing…'; out.innerHTML = '';
+    try { const r = await api('/brand-scan', { method: 'POST', body: { url: input.value }, noTenant: true }); input.value = r.url; onResult(r, out); }
+    catch (err) { out.innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+    btn.disabled = false; btn.textContent = 'Import';
+  };
+  btn.onclick = go;
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+}
+const swatches = (cols) => `<span class="sw">${cols.map((c) => `<i style="background:${esc(c)}" title="${esc(c)}"></i>`).join('')}</span>`;
+const readImage = (file, max, cb) => {
+  if (!file) return;
+  if (file.size > max) { toast(`Image is larger than ${Math.round(max / 1024)} KB`); return; }
+  const r = new FileReader(); r.onload = () => cb(r.result); r.readAsDataURL(file);
+};
+
 /* ================================================================== products */
 const TEMPLATES = [['bloom', 'Blossom'], ['leaves', 'Botanical'], ['waves', 'Waves'], ['gold', 'Gold rings'], ['confetti', 'Confetti'], ['minimal', 'Minimal']];
 async function viewProducts() {
@@ -392,9 +416,13 @@ async function viewProduct(id) {
           <div class="colors"><label><input type="color" name="c1" value="${ds.colors?.[0] || '#ffffff'}">Background 1</label><label><input type="color" name="c2" value="${ds.colors?.[1] || '#eeeeee'}">Background 2</label>
             <label><input type="color" name="accent" value="${ds.accent || '#888888'}">Accent</label><label><input type="color" name="ink" value="${ds.ink || '#111111'}">Text</label></div>
           <label class="f" style="margin-top:14px"><span>Text on card</span><input class="in" name="label" value="${esc(ds.label || '')}"></label>
-          <label class="f"><span>Or upload artwork (PNG/JPG, max 1 MB)</span><input type="file" name="img" accept="image/png,image/jpeg,image/webp"></label>
-          ${p.image_data ? '<button type="button" class="btn sm" id="rmimg">Remove uploaded artwork</button>' : ''}
-        </div></div></div>
+          <label class="check" id="slw" hidden><input type="checkbox" name="showLogo" ${ds.showLogo ? 'checked' : ''}> Show the store logo on the card</label>
+          <label class="f" style="margin-top:6px"><span>Or upload artwork (PNG/JPG, max 1 MB)</span><input type="file" name="img" accept="image/png,image/jpeg,image/webp"></label>
+          <button type="button" class="btn sm" id="rmimg" ${p.image_data ? '' : 'hidden'}>Remove uploaded artwork</button>
+        </div></div>
+        <div class="card"><div class="hd"><h2>Start from your brand</h2></div><div class="bd">
+          <div class="btns" style="margin:0 0 14px"><button type="button" class="btn sm" id="usestore">Use store colours</button></div>
+          <div id="dimp"></div></div></div></div>
       <div class="stack"><div class="card"><div class="hd"><h2>Product</h2></div><div class="bd">
         <div class="row"><label class="f"><span>Name</span><input class="in" name="name" value="${esc(p.name)}" required></label><label class="f"><span>Category</span><input class="in" name="category" value="${esc(p.category)}"></label></div>
         <label class="f"><span>Description</span><input class="in" name="description" value="${esc(p.description)}"></label>
@@ -413,19 +441,36 @@ async function viewProduct(id) {
     </form>`);
   const f = $('#pf');
   let image = p.image_data || null;
-  const design = () => ({ template: f.template.value, colors: [f.c1.value, f.c2.value], accent: f.accent.value, ink: f.ink.value, label: f.label.value });
-  const preview = () => { $('#pv').innerHTML = cardSVG(design(), { brand: brandName, seed: p.id || 'new', image, amount: '€ 50' }); };
+  const tenantObj = (await api('/tenants', { noTenant: true })).find((x) => x.id === (p.tenant_id || S.tenant)) || { theme: {} };
+  const tlogo = tenantObj.theme?.logo || null;
+  if (tlogo) $('#slw').hidden = false;
+  const design = () => ({ template: f.template.value, colors: [f.c1.value, f.c2.value], accent: f.accent.value, ink: f.ink.value, label: f.label.value, showLogo: !!f.showLogo.checked });
+  const preview = () => { $('#pv').innerHTML = cardSVG(design(), { brand: brandName, logo: tlogo, seed: p.id || 'new', image, amount: '€ 50' }); $('#rmimg').hidden = !image; };
+  const setArt = (a) => { f.c1.value = a.colors[0]; f.c2.value = a.colors[1]; f.accent.value = a.accent; f.ink.value = a.ink; preview(); };
+  $('#usestore').onclick = () => {
+    const c = tenantObj.theme?.colors || {}; if (!c.primary) { toast('This store has no colours yet'); return; }
+    const pr = c.primary, ac = c.accent && c.accent !== pr ? c.accent : (c.primaryText || '#ffffff');
+    setArt({ colors: [pr, pr], accent: ac, ink: c.primaryText || '#ffffff' }); toast('Store colours applied');
+  };
+  importPanel($('#dimp'), { url: tenantObj.theme?.sourceUrl || '', hint: 'Enter your website: we pick up your brand colours and main image so you can build a card from them.',
+    onResult: (r, out) => {
+      out.innerHTML = `<div class="imp-res"><div class="faint" style="font-size:12.5px;margin-bottom:8px">Found on ${esc(new URL(r.url).hostname)} ${swatches(r.palette)}</div>
+        <div class="btns" style="margin:0"><button type="button" class="btn sm" data-a="bold">Bold brand colours</button><button type="button" class="btn sm" data-a="light">Light tint</button>
+        ${r.heroImage ? '<button type="button" class="btn sm" data-a="img">Use website image as artwork</button>' : ''}</div>
+        ${r.heroImage ? `<img class="imp-hero" src="${esc(r.heroImage)}" alt="">` : ''}</div>`;
+      $$('[data-a]', out).forEach((b) => (b.onclick = () => {
+        if (b.dataset.a === 'img') { image = r.heroImage; preview(); toast('Artwork set — you can still change the text and colours'); }
+        else { image = null; setArt(r.card[b.dataset.a]); }
+      }));
+      image = null; setArt(r.card.bold);
+    } });
   const srcx = () => {
     const v = f.code_source.value;
     $('#srcx').innerHTML = v === 'epay' ? `<div class="row"><label class="f"><span>Provider product code (EAN)</span><input class="in" name="epay_product_id" value="${esc(p.epay_product_id || '')}"></label></div><div class="hint">Configure the ePay connection under ePay &amp; API.</div>`
       : v === 'pool' ? `<label class="f"><span>Low-stock alert below</span><input class="in" type="number" name="low_stock_threshold" value="${p.low_stock_threshold}"></label><div class="hint">Upload codes under Code pools.</div>` : '';
   };
   f.addEventListener('input', preview); f.addEventListener('change', (e) => { if (e.target.name === 'code_source') srcx(); });
-  f.img.addEventListener('change', () => {
-    const file = f.img.files[0]; if (!file) return;
-    if (file.size > 1024 * 1024) { toast('Image is larger than 1 MB'); f.img.value = ''; return; }
-    const r = new FileReader(); r.onload = () => { image = r.result; preview(); }; r.readAsDataURL(file);
-  });
+  f.img.addEventListener('change', () => readImage(f.img.files[0], 1024 * 1024, (d) => { image = d; preview(); }));
   $('#rmimg')?.addEventListener('click', () => { image = null; preview(); });
   preview(); srcx();
   f.addEventListener('submit', async (e) => {
@@ -634,7 +679,11 @@ async function viewBranding() {
     ["'Helvetica Neue',Arial,sans-serif", 'Clean sans'], ["'Trebuchet MS','Segoe UI',Arial,sans-serif", 'Friendly sans'], ["ui-rounded,'SF Pro Rounded','Nunito',system-ui,sans-serif", 'Rounded']];
   page('branding', `${head('Branding', `White-label storefront for ${esc(t.name)} — every change previews live on the right`, `<a class="btn" href="/s/${t.slug}" target="_blank">Open store ↗</a>`)}
     <div class="split"><form class="card" id="bf" novalidate><div class="bd">
-      <div class="row"><label class="f"><span>Wordmark</span><input class="in" name="wordmark" value="${esc(th.wordmark || t.name)}"></label><label class="f"><span>Tagline</span><input class="in" name="tagline" value="${esc(th.tagline || '')}"></label></div>
+      <h3 style="margin:0 0 8px">Import from your website</h3><div id="bimp"></div><hr class="sep">
+      <h3 style="margin:4px 0 8px">Logo</h3>
+      <div class="logo-row"><div class="logo-pv" id="lpv"></div><div><input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"><div class="hint">PNG, JPG or SVG, max 300 KB. Shown in the store header instead of the wordmark.</div>
+        <button type="button" class="btn sm" id="rmlogo" style="margin-top:8px">Remove logo</button></div></div>
+      <div class="row" style="margin-top:14px"><label class="f"><span>Wordmark</span><input class="in" name="wordmark" value="${esc(th.wordmark || t.name)}"></label><label class="f"><span>Tagline</span><input class="in" name="tagline" value="${esc(th.tagline || '')}"></label></div>
       <h3 style="margin:4px 0 8px">Colours</h3><div class="colors">${C.map(([k, l]) => `<label><input type="color" data-c="${k}" value="${th.colors[k] || '#ffffff'}">${l}</label>`).join('')}</div>
       <div class="row" style="margin-top:14px"><label class="f"><span>Heading font</span><select class="in" name="head">${FONTS.map(([v, l]) => `<option value="${esc(v)}" ${th.fonts.head === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="f"><span>Body font</span><select class="in" name="body">${FONTS.map(([v, l]) => `<option value="${esc(v)}" ${th.fonts.body === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
@@ -651,6 +700,45 @@ async function viewBranding() {
       <div id="berr"></div><button class="btn pri">Publish changes</button></div></form>
       <iframe class="preview-frame" id="pvf" src="/s/${t.slug}" title="Store preview"></iframe></div>`);
   const f = $('#bf'), frame = $('#pvf');
+  const showLogo = () => { $('#lpv').innerHTML = th.logo ? `<img src="${esc(th.logo)}" alt="Logo">` : '<span class="faint">No logo</span>'; $('#rmlogo').hidden = !th.logo; };
+  const push = () => frame.contentWindow.postMessage({ type: 'giftos:theme', theme: collect() }, location.origin);
+  f.logo.addEventListener('change', () => readImage(f.logo.files[0], 300 * 1024, (d) => { th.logo = d; showLogo(); push(); }));
+  $('#rmlogo').onclick = () => { th.logo = null; f.logo.value = ''; showLogo(); push(); };
+  showLogo();
+  const fontOption = (sel, stack, name) => {
+    if (!stack) return;
+    if (![...sel.options].some((o) => o.value === stack)) sel.append(new Option(`${name} (website)`, stack));
+    sel.value = stack;
+  };
+  for (const [sel, stack] of [[f.head, th.fonts.head], [f.body, th.fonts.body]]) if (stack && ![...sel.options].some((o) => o.value === stack)) fontOption(sel, stack, stack.split(',')[0].replace(/'/g, ''));
+  let undo = null;
+  importPanel($('#bimp'), { url: th.sourceUrl || '', hint: 'We read the colours, fonts, logo and texts from your site and fill in the form below. Review the preview, then publish.',
+    onResult: (r, out) => {
+      undo = { th: structuredClone(collect()), vals: Object.fromEntries([...f.elements].filter((e) => e.name && e.type !== 'file').map((e) => [e.name, e.value])) };
+      $$('[data-c]', f).forEach((i) => { if (r.colors[i.dataset.c]) i.value = r.colors[i.dataset.c]; });
+      fontOption(f.head, r.fonts.head, r.fonts.headName); fontOption(f.body, r.fonts.body, r.fonts.bodyName);
+      th.fontImport = r.fonts.googleFonts;
+      if (r.radius != null) f.radius.value = r.radius;
+      f.buttonCase.value = r.buttonCase;
+      if (r.name) f.wordmark.value = r.name;
+      if (r.headline) f.title.value = r.headline;
+      if (r.description) f.subtitle.value = r.description;
+      if (r.supportEmail) f.supportEmail.value = r.supportEmail;
+      if (r.locale) f.locale.value = r.locale;
+      if (r.logo) { th.logo = r.logo; showLogo(); }
+      th.sourceUrl = r.url;
+      push();
+      const found = [r.palette.length && 'colours', (r.fonts.headName || r.fonts.bodyName) && `fonts (${esc([...new Set([r.fonts.headName, r.fonts.bodyName].filter(Boolean))].join(', '))})`, r.logo && 'logo', (r.headline || r.description) && 'texts'].filter(Boolean);
+      out.innerHTML = `<div class="ok imp-res">Imported ${found.join(', ') || 'what we could find'} from ${esc(new URL(r.url).hostname)} ${swatches(r.palette)}
+        <div class="hint" style="margin-top:6px">Nothing is live yet — check the preview, adjust what you like and press Publish changes.</div>
+        <button type="button" class="btn sm" id="undoimp" style="margin-top:8px">Undo import</button></div>`;
+      $('#undoimp').onclick = () => {
+        for (const [k, v] of Object.entries(undo.vals)) if (f[k] && !(f[k] instanceof RadioNodeList)) f[k].value = v;
+        Object.keys(th).forEach((k) => delete th[k]); Object.assign(th, undo.th);
+        $$('[data-c]', f).forEach((i) => (i.value = th.colors[i.dataset.c] || i.value));
+        showLogo(); push(); out.innerHTML = '';
+      };
+    } });
   const collect = () => {
     $$('[data-c]', f).forEach((i) => (th.colors[i.dataset.c] = i.value));
     Object.assign(th, { wordmark: f.wordmark.value, tagline: f.tagline.value, radius: +f.radius.value, buttonCase: f.buttonCase.value, announcement: f.announcement.value,
@@ -659,7 +747,8 @@ async function viewBranding() {
     th.hero = { ...th.hero, eyebrow: f.eyebrow.value, title: f.title.value, subtitle: f.subtitle.value };
     return th;
   };
-  f.addEventListener('input', () => frame.contentWindow.postMessage({ type: 'giftos:theme', theme: collect() }, location.origin));
+  f.addEventListener('input', (e) => { if (e.target.closest('.imp')) return; push(); });
+  f.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') push(); });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {

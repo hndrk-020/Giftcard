@@ -9,7 +9,7 @@ import { handleApi, pageFor, SECURITY_HEADERS } from './app.js';
 import { tenantBySlugOrDomain } from './services/giftcards.js';
 import { seedDemo } from './services/seed-data.js';
 
-setConfig({ demo: process.env.DEMO_MODE === '1', profile: process.env.PROFILE || 'pitch' });
+setConfig({ demo: process.env.DEMO_MODE === '1', profile: process.env.PROFILE || 'pitch', brandScanAllowPrivate: process.env.BRAND_SCAN_ALLOW_PRIVATE === '1' });
 initNode();
 if (process.env.AUTO_SEED === '1') seedDemo({ profile: process.env.PROFILE || 'pitch' });
 

@@ -174,3 +174,18 @@ pre.code { background: #111318; color: #d7dae0; padding: 14px; border-radius: 10
   .side nav { display: flex; flex-wrap: wrap; gap: 4px; } .side .grp { display: none; }
   .main { padding: 18px 14px; } .g2 { grid-template-columns: 1fr; } .login { grid-template-columns: 1fr; } .login .l { display: none; }
 }
+
+/* website import */
+.imp-row { display: flex; gap: 8px; }
+.imp-row .in { flex: 1; }
+.imp-out:not(:empty) { margin-top: 10px; }
+.imp-res { font-size: 13px; }
+.imp-hero { display: block; max-width: 100%; max-height: 140px; border-radius: 8px; margin-top: 10px; border: 1px solid var(--line); }
+.sw { display: inline-flex; gap: 4px; vertical-align: middle; margin-left: 6px; }
+.sw i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); display: inline-block; }
+hr.sep { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.logo-row { display: flex; gap: 14px; align-items: flex-start; }
+.logo-pv { width: 150px; height: 64px; border: 1px dashed var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #fff; flex: none; font-size: 12px; }
+.logo-row > div:last-child { flex: 1; min-width: 0; }
+.logo-row input[type=file] { max-width: 100%; }
+.logo-pv img { max-width: 130px; max-height: 48px; object-fit: contain; }

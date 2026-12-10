@@ -67,7 +67,7 @@ const t = (k) => L[k] ?? DICT.en[k] ?? k;
 const money = (c) => eur(c, { currency: S.tenant?.settings.currency, compact: true });
 const date = (iso) => new Date(iso).toLocaleDateString(S.tenant?.settings.locale === 'nl' ? 'nl-NL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const brand = () => S.tenant.theme.wordmark || S.tenant.name;
-const art = (p, opts = {}) => `<div class="gc">${cardSVG(p.design, { brand: brand(), seed: p.id, image: p.image, ...opts })}</div>`;
+const art = (p, opts = {}) => `<div class="gc">${cardSVG(p.design, { brand: brand(), logo: S.tenant.theme.logo, seed: p.id, image: p.image, ...opts })}</div>`;
 const isMobile = () => matchMedia('(max-width: 860px)').matches;
 
 function toast(msg) {
@@ -83,6 +83,12 @@ function applyTheme(th) {
   for (const [k, v] of Object.entries(map)) if (c[k]) r.setProperty(v, c[k]);
   if (th.fonts?.head) r.setProperty('--font-head', th.fonts.head);
   if (th.fonts?.body) r.setProperty('--font-body', th.fonts.body);
+  // Web fonts imported from the brand's own website (Google Fonts only; allowed by the CSP)
+  document.querySelectorAll('link[data-brandfont]').forEach((l) => { if (!(th.fontImport || []).includes(l.href)) l.remove(); });
+  for (const href of th.fontImport || []) {
+    if (!/^https:\/\/fonts\.googleapis\.com\//.test(href) || document.querySelector(`link[data-brandfont][href="${CSS.escape(href)}"]`)) continue;
+    const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href }); l.dataset.brandfont = '1'; document.head.append(l);
+  }
   r.setProperty('--radius', (th.radius ?? 0) + 'px');
   r.setProperty('--btn-case', th.buttonCase === 'uppercase' ? 'uppercase' : 'none');
   r.setProperty('--btn-track', th.buttonCase === 'uppercase' ? '.14em' : '.01em');
@@ -108,7 +114,7 @@ function layout(content, active) {
   ${th.announcement ? `<div class="announce">${esc(th.announcement)}</div>` : ''}
   <header class="top"><div class="top-in">
     <nav class="nav left" aria-label="Main">${link('', 'shop')}${link('balance', 'balance')}${link('wallet', 'wallet')}</nav>
-    <a class="wordmark" href="#/">${esc(brand())}<small>${esc(th.tagline || '')}</small></a>
+    <a class="wordmark${th.logo ? ' has-logo' : ''}" href="#/">${th.logo ? `<img src="${esc(th.logo)}" alt="${esc(brand())}">` : esc(brand())}<small>${esc(th.tagline || '')}</small></a>
     <nav class="nav right"><a href="#/bag" class="bagbtn ${active === 'bag' ? 'on' : ''}" aria-label="${t('bag')}">${ICONS.bag}<span class="hide-m">${t('bag')}</span>${n ? `<span class="count">${n}</span>` : ''}</a></nav>
   </div></header>
   <main id="main">${content}</main>

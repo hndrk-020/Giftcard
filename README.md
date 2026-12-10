@@ -59,7 +59,7 @@ public/
   shared/barcode.js     Code 128 barcode for in-store scanning
 ```
 
-**Multi-tenant and white-label.** Every row belongs to a tenant. A tenant's theme (colours, fonts, corner radius, button style, wordmark, hero copy, selling points, language) drives the whole storefront. Brands edit it themselves under *Branding*, with a live preview. Stores are served at `/s/<slug>` or at the root of a custom domain mapped to the tenant.
+**Multi-tenant and white-label.** Every row belongs to a tenant. A tenant's theme (colours, fonts, corner radius, button style, wordmark, hero copy, selling points, language) drives the whole storefront. Brands edit it themselves under *Branding*, with a live preview. They can also upload a logo, or start from their own website: *Import from your website* reads a public site's colours, fonts (Google Fonts are loaded in the store), corner radius, button style, logo, name, headline, description and contact email, and fills in the form for review before publishing. The card designer offers the same import (bold or light brand colours, or the site's main image as artwork), a *Use store colours* button and an option to put the store logo on the card. The import (`POST /api/admin/brand-scan`) only fetches public http(s) addresses on standard ports, follows at most three redirects, caps sizes and time, and saves nothing by itself. Set `BRAND_SCAN_ALLOW_PRIVATE=1` only for local tests against a site on localhost. Stores are served at `/s/<slug>` or at the root of a custom domain mapped to the tenant.
 
 **Where codes come from**, set per card design:
 

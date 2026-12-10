@@ -20,7 +20,7 @@ function leaf(x, y, len, rot, stroke) {
     <path d="M0 0 L ${len * 0.92} 0" opacity=".6"/></g>`;
 }
 
-export function cardSVG(design = {}, { brand = '', amount = '', seed = 'x', image = null, showLabel = true } = {}) {
+export function cardSVG(design = {}, { brand = '', logo = null, amount = '', seed = 'x', image = null, showLabel = true } = {}) {
   const W = 856, H = 540;
   const [c1, c2] = design.colors || ['#eeeeee', '#cccccc'];
   const accent = design.accent || '#888', ink = design.ink || '#111';
@@ -63,7 +63,7 @@ export function cardSVG(design = {}, { brand = '', amount = '', seed = 'x', imag
   <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
   <clipPath id="${id}c"><rect width="${W}" height="${H}" rx="28"/></clipPath></defs>
   <g clip-path="url(#${id}c)">${bg}
-  <text x="56" y="92" fill="${ink}" font-family="Georgia, 'Times New Roman', serif" font-size="40" letter-spacing="6">${esc(brand)}</text>
+  ${design.showLogo && logo && /^data:image\//.test(logo) ? `<image href="${esc(logo)}" x="56" y="44" width="300" height="72" preserveAspectRatio="xMinYMid meet"/>` : `<text x="56" y="92" fill="${ink}" font-family="Georgia, 'Times New Roman', serif" font-size="40" letter-spacing="6">${esc(brand)}</text>`}
   ${showLabel ? `<text x="56" y="${H - 60}" fill="${ink}" font-family="Georgia, serif" font-size="46" font-style="italic">${esc(design.label || '')}</text>` : ''}
   ${amount ? `<text x="${W - 56}" y="${H - 60}" text-anchor="end" fill="${ink}" font-family="'Helvetica Neue', Arial, sans-serif" font-size="52" font-weight="300">${esc(amount)}</text>` : ''}
   </g></svg>`;

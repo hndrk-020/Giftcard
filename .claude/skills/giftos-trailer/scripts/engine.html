@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<!-- GiftOS trailer engine. render.cjs / preview.cjs inject window.SPEC before load and call window.render(t). -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow:hidden;background:#000;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:0;top:0;overflow:hidden}
+.scene{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.bg{position:absolute;inset:-6%}
+canvas.fx{position:absolute;left:0;top:0;width:100%;height:100%}
+.t{position:absolute;will-change:transform,opacity,filter}
+.w{display:inline-block;will-change:transform,opacity,filter;opacity:0}
+.eyebrow{font-weight:600;letter-spacing:.3em;text-transform:uppercase}
+.title{font-weight:700;letter-spacing:-.035em;line-height:1.02}
+.acc{font-style:italic;font-weight:400;letter-spacing:-.01em}
+.body{line-height:1.45}
+.win{position:absolute;overflow:hidden;background:#fff}
+.win .bar{display:flex;align-items:center;background:#f2f2f0;border-bottom:1px solid #e3e3df}
+.win .bar i{border-radius:50%;background:#d9d4cf}
+.win .bar b{border-radius:999px;background:#fff;color:#8f8a86;display:flex;align-items:center;font-weight:500;overflow:hidden;white-space:nowrap}
+.win .vp{position:absolute;left:0;right:0;bottom:0;overflow:hidden}
+.win .vp img{position:absolute;left:0;top:0;width:100%;transform-origin:50% 30%}
+.phone{position:absolute;background:#0e0e0e}
+.phone .scr{position:relative;width:100%;height:100%;overflow:hidden;background:#fff}
+.phone .scr img{width:100%;display:block}
+.phone .isl{position:absolute;left:50%;background:#0e0e0e;z-index:2}
+.card{position:absolute;overflow:hidden}
+.card img{width:100%;height:100%;display:block;object-fit:cover}
+.sweep{position:absolute;inset:-20%;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.42) 50%,transparent 62%);mix-blend-mode:screen;pointer-events:none}
+.pill{display:inline-block;font-weight:600;letter-spacing:-.01em}
+.vig,.grain,#fade{position:absolute;inset:0;pointer-events:none}
+#sub{position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+#sub span{display:inline-block;background:rgba(0,0,0,.55);color:#fff;font-weight:500;border-radius:8px}
+</style></head>
+<body><div id="stage"></div>
+<script>
+(() => {
+const S = window.SPEC;
+const FMT = S.format || 'landscape';
+const W = FMT === 'landscape' ? 1920 : 1080, H = FMT === 'portrait' ? 1920 : 1080;
+const PORT = FMT === 'portrait', SQ = FMT === 'square';
+const U = Math.min(W, H) / 1080;                   // type unit
+const stage = document.getElementById('stage'); stage.style.width = W + 'px'; stage.style.height = H + 'px';
+document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+
+/* ---------- helpers ---------- */
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eio = (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const eout = (x) => 1 - Math.pow(1 - x, 3);
+const eout5 = (x) => 1 - Math.pow(1 - x, 5);
+const prog = (t, a, d) => clamp((t - a) / d);
+const hex = (h) => { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map((c) => c + c).join(''); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const toHex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, k) => toHex(hex(a).map((v, i) => v + (hex(b)[i] - v) * k));
+const lum = (h) => { const [r, g, b] = hex(h).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const on = (bg) => (lum(bg) > .4 ? '#17120f' : '#fbf8f4');
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+let TONE_BG = '#000000'; // base colour of the scene being built; accents must stay readable on it
+const readable = (c, min = 3) => { if (contrast(c, TONE_BG) >= min) return c;
+  const opts = [B.secondary, mix(c, '#ffffff', .55), mix(c, '#000000', .55), B.gold, on(TONE_BG)].filter(Boolean);
+  return opts.reduce((best, o) => (contrast(o, TONE_BG) > contrast(best, TONE_BG) ? o : best), c); };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const el = (tag, cls, css, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (css) Object.assign(e.style, css); if (html != null) e.innerHTML = html; return e; };
+const px = (v) => Math.round(v) + 'px';
+
+/* ---------- style presets ---------- */
+const B = S.brand;
+const P = B.primary, D = B.dark || mix(P, '#000000', .78), L = B.light || mix(P, '#ffffff', .94);
+const PRESET = {
+  calm:    { speed: .82, grain: .022, xf: 1.0, light: L, light2: mix(L, P, .07), dark: D, ink: on(L), muted: mix(on(L), L, .42), acc: P, accDark: mix(P, '#ffffff', .35), accFont: 'serif', particles: 'bokeh', density: .55, push: .03, upper: false },
+  luxury:  { speed: .72, grain: .035, xf: 1.2, light: mix(D, '#000000', .35), light2: mix(D, '#000000', .1), dark: mix(D, '#000000', .55), ink: '#f3ece2', muted: '#bdb2a3', acc: B.gold || '#d6b36f', accDark: B.gold || '#d6b36f', accFont: 'serif', particles: 'dust', density: 1, push: .04, upper: false, allDark: true },
+  festive: { speed: 1, grain: .02, xf: .9, light: L, light2: mix(L, B.secondary || P, .1), dark: mix(P, '#000000', .45), ink: on(L), muted: mix(on(L), L, .42), acc: P, accDark: B.secondary && lum(B.secondary) > .3 ? B.secondary : mix(P, '#ffffff', .55), accFont: 'serif', particles: 'balloons', density: 1, push: .035, upper: false },
+  bold:    { speed: 1.3, grain: .04, xf: .45, light: '#f4f3f0', light2: '#e9e7e2', dark: mix(D, '#000000', .3), ink: '#111111', muted: '#55524e', acc: P, accDark: lum(P) < .08 ? mix(P, '#ffffff', .5) : P, accFont: 'same', particles: 'none', density: 0, push: .05, upper: true },
+}[S.style || 'calm'];
+const ST = PRESET; const SPD = ST.speed;
+const DISPLAY = `'${B.displayFont || 'Inter Display'}','Inter Display','Inter',sans-serif`;
+const BODY = `'${B.bodyFont || 'Inter'}','Inter',sans-serif`;
+const SERIF = `'${B.accentFont || 'Bitstream Charter'}','Charter','Georgia',serif`;
+document.body.style.fontFamily = BODY;
+const PARTICLES = S.particles && S.particles !== 'auto' ? S.particles : ST.particles;
+
+/* ---------- timeline ---------- */
+const XF = ST.xf;
+let tt = 0; const SC = S.scenes.map((s, i) => { const a = i === 0 ? 0 : tt - XF; const b = a + s.dur; tt = b; return { ...s, a, b, i }; });
+const DUR = tt + .2;
+window.DURATION = DUR;
+window.CUES = SC.map((s) => +(s.a + (s.i === 0 ? 0 : XF * .5)).toFixed(3));
+window.SCENES = SC.map((s) => ({ type: s.type, a: s.a, b: s.b }));
+
+/* ---------- rich text: "*word*" = accent, "/" = line break ---------- */
+function words(str, accColor) {
+  const out = []; let accOn = false;
+  String(str).split(/(\*|\/)/).forEach((part) => {
+    if (part === '*') { accOn = !accOn; return; }
+    if (part === '/') { out.push('<br>'); return; }
+    part.split(/(\s+)/).forEach((w) => {
+      if (!w) return; if (/^\s+$/.test(w)) { out.push(' '); return; }
+      const st = accOn ? `color:${accColor};${ST.accFont === 'serif' ? `font-family:${SERIF};` : ''}` : '';
+      out.push(`<span class="w${accOn ? ' acc' : ''}" style="${st}">${esc(w)}</span>`);
+    });
+  });
+  return out.join('');
+}
+function textBlock(scene, o) {
+  // o: {left, top, width, align, dark}
+  const ink = o.dark ? '#fbf8f4' : ST.ink, muted = o.dark ? 'rgba(251,248,244,.78)' : ST.muted, acc = readable(o.dark ? ST.accDark : ST.acc);
+  const box = el('div', 't', { left: px(o.left), top: px(o.top), width: px(o.width), textAlign: o.align || 'left' });
+  const parts = [];
+  if (scene.eyebrow) { const e = el('div', 'eyebrow', { fontSize: px(22 * U * (o.k || 1)), color: o.dark ? acc : acc, marginBottom: px(26 * U) }, esc(scene.eyebrow)); box.appendChild(e); parts.push(['eb', e]); }
+  if (scene.title) {
+    const size = (o.titleSize || 92) * U;
+    const e = el('div', 'title', { fontFamily: DISPLAY, fontSize: px(size), color: ink, textTransform: ST.upper && o.upperOk ? 'uppercase' : 'none' }, words(scene.title, acc));
+    box.appendChild(e); parts.push(['ti', e]);
+  }
+  if (scene.body) { const e = el('div', 'body', { fontSize: px(30 * U), color: muted, marginTop: px(30 * U), maxWidth: px(o.width * .92), marginLeft: o.align === 'center' ? 'auto' : 0, marginRight: o.align === 'center' ? 'auto' : 0 }, esc(scene.body)); box.appendChild(e); parts.push(['bo', e]); }
+  box._parts = parts; return box;
+}
+function revealText(box, l, at) {
+  for (const [k, e] of box._parts) {
+    if (k === 'ti') {
+      const ws = e.querySelectorAll('.w');
+      ws.forEach((w, i) => { const p = eout5(prog(l, at + .25 / SPD + i * .085 / SPD, 1.1 / SPD)); w.style.opacity = p; w.style.transform = `translateY(${(1 - p) * 40 * U}px)`; w.style.filter = `blur(${(1 - p) * 10 * U}px)`; });
+    } else {
+      const d = k === 'eb' ? 0 : .7 / SPD + (box._parts.find((x) => x[0] === 'ti') ? box._parts.find((x) => x[0] === 'ti')[1].querySelectorAll('.w').length * .085 / SPD : 0);
+      const p = eout(prog(l, at + d, 1.0 / SPD)); e.style.opacity = p; e.style.transform = `translateY(${(1 - p) * 24 * U}px)`;
+    }
+  }
+}
+
+/* ---------- particles ---------- */
+const PCOL = { primary: P, secondary: B.secondary || mix(P, '#ffffff', .5), white: '#ffffff', gold: B.gold || '#e2bd6b', light: mix(P, '#ffffff', .7) };
+function sprite(kind, r, c, blur) {
+  const s = Math.ceil(r * 3.2), cv = document.createElement('canvas'); cv.width = s; cv.height = s * (kind === 'balloons' ? 1.8 : 1);
+  const g = cv.getContext('2d'); if (blur) g.filter = `blur(${blur}px)`; g.translate(s / 2, s / 2);
+  if (kind === 'balloons') {
+    const gr = g.createRadialGradient(-r * .35, -r * .45, r * .1, 0, 0, r * 1.15);
+    gr.addColorStop(0, mix(c, '#ffffff', .55)); gr.addColorStop(.55, c); gr.addColorStop(1, mix(c, '#000000', .35));
+    g.beginPath(); g.ellipse(0, 0, r * .86, r, 0, 0, 6.283); g.fillStyle = gr; g.fill();
+    g.beginPath(); g.moveTo(-r * .1, r * .98); g.lineTo(r * .1, r * .98); g.lineTo(0, r * 1.1); g.closePath(); g.fillStyle = mix(c, '#000000', .3); g.fill();
+    g.beginPath(); g.moveTo(0, r * 1.1); g.bezierCurveTo(r * .25, r * 1.6, -r * .25, r * 2.0, r * .05, r * 2.5); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, r / 30); g.stroke();
+    g.beginPath(); g.ellipse(-r * .38, -r * .45, r * .16, r * .28, -.5, 0, 6.283); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill();
+  } else if (kind === 'leaves') {
+    const gr = g.createLinearGradient(-r, -r, r, r); gr.addColorStop(0, mix(c, '#ffffff', .3)); gr.addColorStop(1, mix(c, '#000000', .3));
+    g.beginPath(); g.moveTo(0, -r * 1.1); g.bezierCurveTo(r * .9, -r * .6, r * .8, r * .6, 0, r * 1.1); g.bezierCurveTo(-r * .8, r * .6, -r * .9, -r * .6, 0, -r * 1.1); g.fillStyle = gr; g.fill();
+    g.beginPath(); g.moveTo(0, -r); g.quadraticCurveTo(r * .08, 0, 0, r * 1.05); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = Math.max(1, r / 18); g.stroke();
+  } else if (kind === 'confetti') {
+    g.fillStyle = c; if (r % 2 < 1) g.fillRect(-r * .5, -r * .22, r, r * .44); else { g.beginPath(); g.arc(0, 0, r * .4, 0, 6.283); g.fill(); }
+  } else { // bokeh / dust
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    gr.addColorStop(0, c + (kind === 'dust' ? 'ff' : 'bb')); gr.addColorStop(kind === 'dust' ? .25 : .7, c + (kind === 'dust' ? '88' : '55')); gr.addColorStop(1, c + '00');
+    g.beginPath(); g.arc(0, 0, r, 0, 6.283); g.fillStyle = gr; g.fill();
+  }
+  return cv;
+}
+function field(n, colors, o = {}) {
+  const kind = o.kind || PARTICLES; const out = [];
+  if (kind === 'none') return out;
+  const base = { balloons: [34, 120], leaves: [18, 52], confetti: [10, 22], bokeh: [30, 140], dust: [3, 12] }[kind] || [30, 100];
+  for (let i = 0; i < n; i++) {
+    const depth = rnd(); const r = (base[0] + depth * (base[1] - base[0])) * U;
+    const c = PCOL[colors[Math.floor(rnd() * colors.length)]] || colors[0];
+    const p = { x: rnd() * W, y0: rnd(), r, depth, v: (o.speed || 50) * U * (.5 + depth * .7) * (kind === 'confetti' ? -1.6 : 1), amp: (10 + rnd() * 28) * U, f: .1 + rnd() * .2, ph: rnd() * 6.28, spin: (rnd() - .5) * 2 };
+    p.sprite = sprite(kind, r, c, depth < .3 ? 3 * U : 0); out.push(p);
+  }
+  return out.sort((a, b) => a.depth - b.depth);
+}
+function drawField(cv, F, t, o = {}) {
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+  const sx = cv.width / W; const span = H + 600 * U;
+  for (const p of F) {
+    if (o.near != null && (p.depth >= .72) !== o.near) continue;
+    if (o.avoid && p.x > o.avoid[0] && p.x < o.avoid[1]) continue;
+    let y = (p.v > 0) ? H + 300 * U - ((p.y0 * span + t * p.v) % span) : -300 * U + ((p.y0 * span - t * p.v) % span);
+    const x = p.x + Math.sin(t * 6.28 * p.f + p.ph) * p.amp;
+    let fade = 1; // particles in front of text fade out softly instead of covering it
+    if (o.clear && p.depth > .35) for (const c of o.clear) { const dx = Math.max(c[0] - (x + p.r), 0, (x - p.r) - c[1]), dy = Math.max(c[2] - (y + p.r * 1.6), 0, (y - p.r) - c[3]); fade = Math.min(fade, Math.min(1, Math.hypot(dx, dy) / (90 * U))); }
+    if (fade < .02) continue;
+    g.save(); g.globalAlpha = fade * (o.alpha || 1) * (.45 + p.depth * .55); g.setTransform(sx, 0, 0, sx, x * sx, y * sx);
+    g.rotate(PARTICLES === 'balloons' ? Math.sin(t * p.f * 6.28 + p.ph) * .12 : t * p.spin * .4 + p.ph);
+    g.drawImage(p.sprite, -p.sprite.width / 2, -p.sprite.width / 2); g.restore();
+  }
+}
+const PAL = { balloons: ['primary', 'primary', 'white', 'secondary', 'gold'], leaves: ['primary', 'light', 'secondary'], confetti: ['primary', 'secondary', 'gold', 'white'], bokeh: ['white', 'light', 'gold'], dust: ['gold', 'gold', 'white'] }[PARTICLES] || ['white'];
+
+/* ---------- layout ---------- */
+const DPR = window.devicePixelRatio || 1;
+function fxCanvas(parent) { const c = el('canvas', 'fx'); c.width = Math.round(W * Math.min(DPR, 2)); c.height = Math.round(H * Math.min(DPR, 2)); parent.appendChild(c); return c; }
+function bgFor(tone) {
+  if (tone === 'dark') return `radial-gradient(${W * .75}px ${H * .85}px at 50% 42%, ${mix(ST.dark, P, ST.allDark ? .12 : .35)} 0%, ${ST.dark} 60%, ${mix(ST.dark, '#000000', .5)} 100%)`;
+  if (tone === 'brand') return `radial-gradient(${W * .8}px ${H * .9}px at 50% 42%, ${mix(P, '#ffffff', .12)} 0%, ${P} 55%, ${mix(P, '#000000', .45)} 100%)`;
+  return `linear-gradient(160deg, ${ST.light} 0%, ${ST.light2} 100%)`;
+}
+function browser(x, y, w, h, img, label, dark) {
+  const r = 22 * U, bh = 44 * U;
+  const win = el('div', 'win t', { left: px(x), top: px(y), width: px(w), height: px(h), borderRadius: px(r),
+    boxShadow: `0 ${60 * U}px ${120 * U}px -${30 * U}px rgba(0,0,0,${dark ? .7 : .32}), 0 ${18 * U}px ${40 * U}px -${12 * U}px rgba(0,0,0,.22)` });
+  const bar = el('div', 'bar', { height: px(bh), gap: px(9 * U), padding: `0 ${px(18 * U)}` });
+  for (let i = 0; i < 3; i++) bar.appendChild(el('i', '', { width: px(13 * U), height: px(13 * U) }));
+  bar.appendChild(el('b', '', { marginLeft: px(18 * U), height: px(24 * U), flex: `0 0 ${px(Math.min(420 * U, w * .45))}`, fontSize: px(13 * U), paddingLeft: px(14 * U) }, esc(label || '')));
+  win.appendChild(bar);
+  const vp = el('div', 'vp', { top: px(bh) }); const im = el('img'); im.src = img; vp.appendChild(im); win.appendChild(vp);
+  win.appendChild(el('div', 'sweep')); win._img = im; return win;
+}
+function phone(x, y, w, img) {
+  const h = w * 2.115;
+  const ph = el('div', 'phone t', { left: px(x), top: px(y), width: px(w), height: px(h), borderRadius: px(w * .155), padding: px(w * .032),
+    boxShadow: `0 ${70 * U}px ${120 * U}px -${30 * U}px rgba(0,0,0,.45), 0 ${20 * U}px ${40 * U}px -${10 * U}px rgba(0,0,0,.25)` });
+  const scr = el('div', 'scr', { borderRadius: px(w * .125) }); const im = el('img'); im.src = img; scr.appendChild(im);
+  scr.appendChild(el('div', 'isl', { top: px(w * .065), width: px(w * .29), height: px(w * .085), marginLeft: px(-w * .145), borderRadius: px(w * .05) }));
+  scr.appendChild(el('div', 'sweep')); ph.appendChild(scr); return ph;
+}
+const shot = (f) => (S.shotsDir ? S.shotsDir.replace(/\/$/, '') + '/' : '') + f;
+
+/* ---------- build scenes ---------- */
+const scenes = SC.map((s) => {
+  const node = el('div', 'scene'); const cam = el('div', 'cam'); node.appendChild(cam); stage.appendChild(node);
+  const tone = s.tone || (ST.allDark ? 'dark' : ({ title: ST.upper ? 'brand' : 'dark', end: ST.upper ? 'brand' : 'dark', card: 'dark' }[s.type] || 'light'));
+  const dark = tone !== 'light' || ST.allDark;
+  TONE_BG = tone === 'brand' ? P : dark ? ST.dark : ST.light;
+  const bg = el('div', 'bg', { background: bgFor(tone) }); cam.appendChild(bg);
+  const back = fxCanvas(cam);
+  const R = { s, node, cam, bg, back, dark, tone, items: [] };
+  const dens = ST.density * (S.particleDensity ?? 1);
+  if (s.type === 'title' || s.type === 'end') {
+    R.F = field(Math.round((s.type === 'end' ? 30 : 24) * dens), PAL, { speed: 60 });
+    const w = PORT ? W * .86 : W * .8;
+    if (s.type === 'title') {
+      R.text = textBlock({ eyebrow: s.eyebrow, title: s.title }, { left: (W - w) / 2, top: H * (PORT ? .34 : .3), width: w, align: 'center', dark, titleSize: (s.titleSize || 150), upperOk: true });
+      if (s.line) { R.line = el('div', 't', { left: px((W - w) / 2), width: px(w), top: px(H * (PORT ? .55 : .6)), textAlign: 'center', fontSize: px(70 * U), color: readable(ST.accDark), fontFamily: ST.accFont === 'serif' ? SERIF : DISPLAY, fontStyle: ST.accFont === 'serif' ? 'italic' : 'normal', opacity: 0 }, esc(String(s.line).replace(/\*/g, ''))); }
+    } else {
+      R.text = textBlock({ eyebrow: s.eyebrow, title: s.title }, { left: (W - w) / 2, top: H * (PORT ? .3 : .25), width: w, align: 'center', dark, titleSize: s.titleSize || (PORT ? 110 : 130), upperOk: true });
+      if (s.pill) R.pill = el('div', 't', { left: 0, right: 0, top: px(H * (PORT ? .62 : .66)), textAlign: 'center', opacity: 0 }, `<span class="pill" style="background:${readable(ST.accDark, 2.2)};color:${on(readable(ST.accDark, 2.2))};border-radius:${px(999)};padding:${px(22 * U)} ${px(42 * U)};font-size:${px(38 * U)}">${esc(s.pill)}</span>`);
+      if (s.disclaimer) R.disc = el('div', 't', { left: px(W * .08), width: px(W * .84), top: px(H * .86), textAlign: 'center', color: 'rgba(255,255,255,.72)', fontSize: px(22 * U), opacity: 0 }, esc(s.disclaimer));
+      if (s.logos !== false) R.logo = el('div', 't', { left: 0, right: 0, top: px(H * (PORT ? .2 : .14)), textAlign: 'center', color: '#fbf8f4', fontFamily: DISPLAY, fontWeight: 700, fontSize: px(34 * U), opacity: 0 },
+        `<span style="display:inline-block;width:${px(38 * U)};height:${px(38 * U)};border-radius:${px(10 * U)};background:linear-gradient(135deg,#257de0,#00b894);vertical-align:-${px(8 * U)};margin-right:${px(12 * U)}"></span>GiftOS` + (s.partner ? `<span style="font-weight:300;opacity:.6;margin:0 ${px(20 * U)}">×</span>${esc(s.partner)}` : ''));
+    }
+    [R.logo, R.text, R.line, R.pill, R.disc].forEach((e) => e && cam.appendChild(e));
+    // keep the tagline / pill clear of a title that wrapped onto more lines
+    for (const e of [R.line, R.pill]) if (e) { const need = R.text.offsetTop + R.text.offsetHeight + 40 * U; if (e.offsetTop < need) e.style.top = px(need); }
+    R.front = fxCanvas(cam);
+  } else if (s.type === 'window') {
+    R.F = field(Math.round(9 * dens), PAL, { speed: 30 });
+    const right = s.side !== 'left';
+    let wx, wy, ww, wh, tb;
+    if (PORT || SQ) { ww = W * .9; wh = ww * .66; wx = (W - ww) / 2; wy = H * (PORT ? .47 : .42); tb = { left: W * .07, top: H * (PORT ? .12 : .07), width: W * .86, titleSize: PORT ? 96 : 76 }; }
+    else { ww = W * .54; wh = ww * .67; wx = right ? W * .43 : W * .04; wy = (H - wh) / 2 + 10 * U; tb = { left: right ? W * .066 : W * .635, top: H * .3, width: W * .3, titleSize: 88 }; }
+    R.win = browser(wx, wy, ww, wh, shot(s.shot), s.url || `${B.name} gift cards`, dark); cam.appendChild(R.win);
+    R.text = textBlock(s, { ...tb, dark }); cam.appendChild(R.text);
+  } else if (s.type === 'phones') {
+    R.F = field(Math.round(10 * dens), PAL, { speed: 28 });
+    const shots = (s.shots || []).slice(0, 3); const n = shots.length || 1;
+    const pw = PORT ? W * .28 : SQ ? W * .25 : H * .37; const gap = pw * .22; const total = n * pw + (n - 1) * gap;
+    const top = PORT ? H * .4 : SQ ? H * .32 : H * .24;
+    R.phones = shots.map((f, i) => { const p = phone((W - total) / 2 + i * (pw + gap), top, pw, shot(f)); cam.appendChild(p); return p; });
+    R.text = textBlock({ eyebrow: s.eyebrow, title: s.title }, { left: W * .1, top: PORT ? H * .15 : SQ ? H * .1 : H * .1, width: W * .8, align: 'center', dark, titleSize: PORT ? 70 : SQ ? 64 : 72 }); cam.appendChild(R.text);
+  } else if (s.type === 'card') {
+    R.F = field(Math.round(14 * dens), PAL, { speed: 40 });
+    let cx, cy, cw, tb;
+    if (PORT || SQ) { cw = W * .8; cx = (W - cw) / 2; cy = H * (PORT ? .5 : .45); tb = { left: W * .07, top: H * (PORT ? .13 : .07), width: W * .86, titleSize: PORT ? 100 : 80 }; }
+    else { cw = W * .48; cx = W * .44; cy = (H - cw * .623) / 2; tb = { left: W * .07, top: H * .32, width: W * .33, titleSize: 96 }; }
+    const holder = el('div', '', { position: 'absolute', left: px(cx), top: px(cy), width: px(cw), height: px(cw * .623), perspective: px(1800 * U) });
+    R.card = el('div', 'card t', { left: 0, top: 0, width: '100%', height: '100%', borderRadius: px(cw * .037), boxShadow: `0 ${80 * U}px ${140 * U}px -${30 * U}px rgba(0,0,0,.6), 0 ${25 * U}px ${50 * U}px -${15 * U}px rgba(0,0,0,.35)` });
+    const im = el('img'); im.src = shot(s.image || 'card.png'); R.card.appendChild(im); R.sw = el('div', 'sweep'); R.card.appendChild(R.sw);
+    holder.appendChild(R.card); cam.appendChild(holder);
+    R.text = textBlock(s, { ...tb, dark }); cam.appendChild(R.text);
+  }
+  return R;
+});
+
+/* ---------- overlays: vignette, grain, subtitles, fade ---------- */
+const vig = el('div', 'vig', { background: `radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(0,0,0,${S.style === 'luxury' ? .5 : .3}) 100%)` }); stage.appendChild(vig);
+const grain = el('canvas', 'grain'); grain.width = Math.round(W / 2); grain.height = Math.round(H / 2); grain.style.width = '100%'; grain.style.height = '100%'; grain.style.mixBlendMode = 'overlay'; stage.appendChild(grain);
+const NZ = []; for (let k = 0; k < 6; k++) { const c = document.createElement('canvas'); c.width = grain.width; c.height = grain.height; const g = c.getContext('2d'); const id = g.createImageData(c.width, c.height);
+  for (let i = 0; i < id.data.length; i += 4) { const v = 128 + (rnd() - .5) * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } g.putImageData(id, 0, 0); NZ.push(c); }
+const sub = el('div', '', { position: 'absolute', left: 0, right: 0, bottom: px(H * .07), textAlign: 'center', opacity: 0 }); sub.id = 'sub'; stage.appendChild(sub);
+const fade = el('div', '', { background: '#000', opacity: 0 }); fade.id = 'fade'; stage.appendChild(fade);
+
+/* ---------- per-frame ---------- */
+window.render = function (t) {
+  for (const R of scenes) {
+    const { s } = R; const vis = t >= s.a && t <= s.b; R.node.style.visibility = vis ? 'visible' : 'hidden';
+    if (!vis) continue;
+    const l = t - s.a; const len = s.b - s.a;
+    const inA = s.i === 0 ? 1 : eio(prog(l, 0, XF));
+    R.node.style.opacity = inA;
+    // camera: slow push + drift for the whole scene, plus an entrance settle
+    const cp = l / len;
+    R.cam.style.transform = `scale(${1 + ST.push * eio(cp) + (1 - inA) * .03}) translate(${(cp - .5) * -12 * U}px, ${(cp - .5) * -6 * U}px)`;
+    R.bg.style.transform = `translate(${(cp - .5) * 18 * U}px, 0)`;  // parallax: the backdrop drifts against the camera
+    if (R.F && !R.clear) { const pad = 40 * U; R.clear = [R.text, R.line, R.pill, R.logo, R.disc].filter(Boolean).map((e) => [e.offsetLeft - pad, e.offsetLeft + e.offsetWidth + pad, e.offsetTop - pad, e.offsetTop + e.offsetHeight + pad]); }
+    if (R.F) drawField(R.back, R.F, t, { near: R.front ? false : null, alpha: R.dark ? .9 : .75, clear: R.clear });
+    if (R.front) drawField(R.front, R.F, t, { near: true, clear: R.clear });
+    const at = s.i === 0 ? .6 : .35;
+    if (R.text) revealText(R.text, l, at);
+    if (s.type === 'title') {
+      if (R.line) { const p = eout(prog(l, at + 1.6 / SPD, 1.4 / SPD)); R.line.style.opacity = p; R.line.style.transform = `translateY(${(1 - p) * 26 * U}px)`; R.line.style.filter = `blur(${(1 - p) * 8 * U}px)`; }
+      const ti = R.text._parts.find((x) => x[0] === 'ti'); if (ti) ti[1].style.letterSpacing = `${-.035 + (1 - eout(prog(l, at, 4 / SPD))) * .12}em`;
+    }
+    if (s.type === 'end') {
+      [[R.logo, .2], [R.pill, 2.2], [R.disc, 2.9]].forEach(([e, d]) => { if (!e) return; const p = eout(prog(l, at + d / SPD, 1.1 / SPD)); e.style.opacity = p; e.style.transform = `translateY(${(1 - p) * 22 * U}px)`; });
+    }
+    if (s.type === 'window') {
+      const p = eout5(prog(l, .15, 1.6 / SPD)); R.win.style.opacity = p;
+      R.win.style.transform = `perspective(${2400 * U}px) translateY(${(1 - p) * 90 * U}px) rotateY(${(s.side === 'left' ? 1 : -1) * (5 - cp * 4) * (PORT || SQ ? .4 : 1)}deg) rotateX(${2 - cp * 2}deg)`;
+      const z = eio(prog(l, .9 / SPD, len - 1)); const f = s.focus || [.5, .3];
+      R.win._img.style.transformOrigin = `${f[0] * 100}% ${f[1] * 100}%`; R.win._img.style.transform = `scale(${1 + z * (s.zoom ?? .14)})`;
+      R.win.querySelector('.sweep').style.transform = `translateX(${-120 + prog(l, 1.2 / SPD, 1.8 / SPD) * 240}%)`;
+    }
+    if (s.type === 'phones') {
+      R.phones.forEach((ph, i) => { const p = eout5(prog(l, (.5 + i * .35) / SPD, 1.6 / SPD)); ph.style.opacity = p;
+        const mid = (R.phones.length - 1) / 2; const fl = Math.sin((l + i) * .9) * 8 * U;
+        ph.style.transform = `translateY(${(1 - p) * 180 * U + fl + (i === mid ? -22 * U : 10 * U)}px) rotate(${(i - mid) * 3 * p}deg)`;
+        ph.querySelector('.sweep').style.transform = `translateX(${-120 + prog(l, (1.6 + i * .3) / SPD, 1.5 / SPD) * 240}%)`; });
+    }
+    if (s.type === 'card') {
+      const p = eout5(prog(l, .3, 2 / SPD)); R.card.style.opacity = p;
+      R.card.style.transform = `translateY(${(1 - p) * 130 * U + Math.sin(l * .8) * 12 * U}px) rotateY(${-16 + Math.sin(l * .5) * 9 + (1 - p) * -20}deg) rotateX(${7 + Math.cos(l * .6) * 3}deg) rotateZ(${-3 + Math.sin(l * .4) * 1.5}deg)`;
+      R.sw.style.transform = `translateX(${-120 + prog(l, 1.8 / SPD, 1.6 / SPD) * 240}%)`;
+    }
+  }
+  // grain + subtitles + final fade
+  const g = grain.getContext('2d'); g.globalAlpha = 1; g.clearRect(0, 0, grain.width, grain.height); g.drawImage(NZ[Math.floor(t * 24) % NZ.length], 0, 0); grain.style.opacity = ST.grain * 5.5;
+  const cue = (S.subtitles || []).find((c) => t >= c.at && t < c.at + c.dur);
+  if (cue) { sub.innerHTML = `<span style="font-size:${px(30 * U)};padding:${px(10 * U)} ${px(20 * U)}">${esc(cue.text)}</span>`; sub.style.opacity = Math.min(1, (t - cue.at) * 4, (cue.at + cue.dur - t) * 4); } else sub.style.opacity = 0;
+  fade.style.opacity = eio(prog(t, DUR - 1.4, 1.2));
+};
+
+/* ---------- QA helper: text boxes that leave the safe area or overlap ---------- */
+window.qa = function (t) {
+  window.render(t); const out = []; const m = Math.min(W, H) * .045;
+  const vis = [...document.querySelectorAll('.scene')].filter((n) => n.style.visibility === 'visible' && +n.style.opacity > .99);
+  for (const n of vis) {
+    const textRect = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const r = rg.getBoundingClientRect(); return r.width ? r : e.getBoundingClientRect(); };
+    const boxes = [...n.querySelectorAll('.t')].filter((e) => +getComputedStyle(e).opacity > .5).map((e) => { const media = /win|phone|card/.test(e.className); return { e, r: media ? e.getBoundingClientRect() : textRect(e), media }; });
+    for (const b of boxes) {
+      if (!b.media && (b.r.left < m || b.r.top < m || b.r.right > W - m || b.r.bottom > H - m)) out.push(`text outside safe area: "${b.e.textContent.trim().slice(0, 40)}"`);
+      if (!b.media) for (const o of boxes) if (o !== b && o.e.compareDocumentPosition(b.e) & 4 && !(o.r.right < b.r.left || o.r.left > b.r.right || o.r.bottom < b.r.top || o.r.top > b.r.bottom)) {
+        const ix = Math.min(o.r.right, b.r.right) - Math.max(o.r.left, b.r.left), iy = Math.min(o.r.bottom, b.r.bottom) - Math.max(o.r.top, b.r.top);
+        if (ix > 8 && iy > 8) out.push(`overlap: "${b.e.textContent.trim().slice(0, 30)}" × ${o.media ? 'media' : `"${o.e.textContent.trim().slice(0, 30)}"`}`);
+      }
+    }
+  }
+  return out;
+};
+})();
+</script>
+</body></html>

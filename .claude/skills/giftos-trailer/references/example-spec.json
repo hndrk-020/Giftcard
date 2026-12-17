@@ -1,0 +1,16 @@
+{
+ "name": "northwind",
+ "brand": { "name": "Northwind Bakery", "primary": "#b4532a", "secondary": "#e8b04b", "displayFont": "Inter Display", "bodyFont": "Inter" },
+ "style": "festive",
+ "particles": "auto",
+ "shotsDir": "shots",
+ "scenes": [
+  { "type": "title", "dur": 5.5, "eyebrow": "GiftOS presents", "title": "Northwind Bakery", "titleSize": 140, "line": "Gift cards, fresh from the oven." },
+  { "type": "window", "dur": 5.5, "shot": "dk-store.png", "side": "right", "eyebrow": "Your own store", "title": "Your brand, / *every pixel.*", "body": "A gift card store in your look, on your own domain.", "focus": [0.5, 0.25] },
+  { "type": "phones", "dur": 5.5, "shots": ["ph-store.png", "ph-pdp.png", "ph-card.png"], "title": "Choose. *Personalise.* Send." },
+  { "type": "card", "dur": 5, "image": "card.png", "eyebrow": "In their inbox", "title": "Delivered / *instantly.*", "body": "With their name, your message and a balance they can check anytime." },
+  { "type": "window", "dur": 5, "shot": "dk-dash.png", "side": "left", "eyebrow": "Back office", "title": "Every euro, / *one view.*", "body": "Sales, redemptions and outstanding balance, live.", "url": "GiftOS dashboard", "focus": [0.6, 0.3] },
+  { "type": "end", "dur": 7, "partner": "Northwind Bakery", "title": "Ready when / *you are.*", "pill": "hendrik@missioncontrol.io", "disclaimer": "Concept demo with test payments only" }
+ ],
+ "subtitles": []
+}

@@ -255,6 +255,7 @@ const scenes = SC.map((s) => {
     const top = PORT ? H * .4 : SQ ? H * .32 : H * .24;
     R.phones = shots.map((f, i) => { const p = phone((W - total) / 2 + i * (pw + gap), top, pw, shot(f)); cam.appendChild(p); return p; });
     R.text = textBlock({ eyebrow: s.eyebrow, title: s.title }, { left: W * .1, top: PORT ? H * .15 : SQ ? H * .1 : H * .1, width: W * .8, align: 'center', dark, titleSize: PORT ? 70 : SQ ? 64 : 72 }); cam.appendChild(R.text);
+    { const need = R.text.offsetTop + R.text.offsetHeight + 46 * U; if (need > top) R.phones.forEach((ph) => { ph.style.top = px(need); }); } // phones always below a wrapped title
   } else if (s.type === 'card') {
     R.F = field(Math.round(14 * dens), PAL, { speed: 40 });
     let cx, cy, cw, tb;

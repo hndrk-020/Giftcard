@@ -65,6 +65,8 @@ Work in a folder in the scratchpad, e.g. `<scratchpad>/trailer-<slug>/`, with `s
 2. `BASE=http://localhost:3300 node scripts/setup-brand.mjs --name "<Brand>" --slug <slug> --url <website> --currency <EUR|USD|GBP>` (add `--primary #hex` if the website import finds no colour). Keep the printed JSON: colours, fonts, fontCss, login.
 3. `BASE=http://localhost:3300 SLUG=<slug> EMAIL=<from JSON> PASSWORD=<from JSON> node scripts/capture.cjs <work>/shots`.
 
+`capture.cjs` buys the "Happy Birthday" design by default; pass `PRODUCT=<part of a design name>` and `MESSAGE="<gift message>"` to show a design and message that suit the brand better.
+
 Look at two or three of the shots before going on. If a screen shows the wrong brand, an empty state or a cookie banner, fix that first.
 
 ## Step 3 — write the spec
